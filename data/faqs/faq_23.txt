@@ -1,0 +1,2 @@
+Q: What are the tax implications of trading on Example Trade?
+A: Capital gains on securities sold through Example Trade are taxed at 25% for Israeli residents. Real capital gains on CPI-linked bonds are taxed at 25%, while nominal gains may have different rates. Example Bank provides an annual tax report (Tofes 867) summarizing all realized gains, losses, and dividends for your tax filing.

@@ -1,0 +1,2 @@
+Q: How do I reset my Example Trade password?
+A: Go to the Example Trade login screen and tap "Forgot Password". Enter your ID number and registered phone number. You will receive an SMS verification code. After verification, you can set a new password. If you are locked out, contact Example Trade support at *1234 or visit your branch.

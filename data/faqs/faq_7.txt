@@ -1,0 +1,2 @@
+Q: How do I transfer funds from my bank account to my Example Trade portfolio?
+A: Log into the Example Trade app, go to "My Portfolio" > "Deposit Funds", select your linked Example Bank account, enter the amount, and confirm. Transfers from your Example Bank bank account are instant. External bank transfers may take 1–2 business days.
