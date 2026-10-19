@@ -83,19 +83,13 @@ The architecture diagram should show the real runtime flow of the system: user r
 
 For the exact diagram content, recommended tool, and export steps, see [docs/ARCHITECTURE_DIAGRAM.md](docs/ARCHITECTURE_DIAGRAM.md).
 
-Recommended export file:
+Final exported images:
 
-- `docs/architecture-diagram.png`
+![Architecture diagram](docs/architecture.png)
 
-Once generated, add the final image here:
+### Grafana dashboard overview
 
-![Architecture diagram](docs/architecture-diagram.png)
-
-### Grafana screenshot placeholder
-
-![Grafana screenshot placeholder](docs/grafana-dashboard.png)
-
-> Add your final Grafana screenshot here. Recommended file name: `docs/grafana-dashboard.png`
+![Grafana dashboard overview](docs/Grafana%20screenshot%20multi-agent%20langGraph%20API%20overview-under%20Load.png)
 
 ---
 
