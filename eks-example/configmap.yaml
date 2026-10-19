@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: multi-agent-langgraph-config
+  namespace: multi-agent-eks
+data:
+  APP_ENV: "dev"
+  AWS_REGION: "us-east-1"
+  API_TITLE: "Multi-Agent Customer Support API"
+  KB_NUM_RESULTS: "5"
+  KB_CONFIDENCE_THRESHOLD: "0.75"

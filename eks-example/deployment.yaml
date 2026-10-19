@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-agent-langgraph
+  namespace: multi-agent-eks
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: multi-agent-langgraph
+  template:
+    metadata:
+      labels:
+        app: multi-agent-langgraph
+    spec:
+      containers:
+        - name: app
+          image: multi-agent-langgraph:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: API_TITLE
+              value: "Multi-Agent Customer Support API"
+            - name: KB_NUM_RESULTS
+              value: "5"
+            - name: KB_CONFIDENCE_THRESHOLD
+              value: "0.75"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
