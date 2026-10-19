@@ -1,0 +1,51 @@
+replicaCount: 1
+
+image:
+  repository: multi-agent-langgraph
+  tag: local
+  pullPolicy: Never
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  port: http
+  path: /metrics
+  interval: 30s
+  scrapeTimeout: 10s
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+env:
+  API_TITLE: "Multi-Agent Customer Support API"
+  AWS_REGION: "eu-west-1"
+  KB_NUM_RESULTS: "5"
+  KB_CONFIDENCE_THRESHOLD: "0.75"
+
+config:
+  appName: multi-agent-langgraph
+
+secret:
+  AWS_PROFILE: ""
+  KNOWLEDGE_BASE_ID: ""
+  DATA_SOURCE_ID: ""
+  DATA_BUCKET: ""
+  FEEDBACK_BUCKET: ""
+  FLOW_ARN: ""
+  GUARDRAIL_ID: ""
+  GUARDRAIL_VERSION: "1"
+  LLM_MODEL_ID: "us.amazon.nova-pro-v1:0"
+
+serviceAccount:
+  create: true
+  name: ""

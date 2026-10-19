@@ -1,47 +1,51 @@
-import boto3, os
+import json
+import logging
+import time
 from typing import TypedDict
-from langchain_core.prompts import ChatPromptTemplate
+
+import boto3
 from langchain_aws import ChatBedrock
-from langgraph.graph import StateGraph, END
-import time, json
+from langchain_core.prompts import ChatPromptTemplate
+from langgraph.graph import END, StateGraph
 
-# -----------------------
-# Configuration (env-var injectable for App Runner)
-# -----------------------
-REGION = os.environ.get("REGION", "eu-west-1")
-AWS_PROFILE = os.environ.get("AWS_PROFILE", "")
+from app.config import _clear_empty_aws_profile_env, settings
 
-KNOWLEDGE_BASE_ID = os.environ.get("KNOWLEDGE_BASE_ID", "Q0XGDUOZRR")
-DATA_SOURCE_ID = os.environ.get("DATA_SOURCE_ID", "5SONGOZDXF")
-DATA_BUCKET = os.environ.get("DATA_BUCKET", "data-bucket-kni9r8")
-FEEDBACK_BUCKET = os.environ.get("FEEDBACK_BUCKET", "feedback-bucket-kni9r8")
-FLOW_ARN = os.environ.get("FLOW_ARN", "arn:aws:sagemaker:eu-west-1:599843985030:flow-definition/escalation-review-workflow")
+logger = logging.getLogger("app.main")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+_clear_empty_aws_profile_env()
 
-KB_NUM_RESULTS = 5
+REGION = settings.region
+AWS_PROFILE = settings.aws_profile
+if isinstance(AWS_PROFILE, str):
+    AWS_PROFILE = AWS_PROFILE.strip() or None
+KNOWLEDGE_BASE_ID = settings.knowledge_base_id
+DATA_SOURCE_ID = settings.data_source_id
+DATA_BUCKET = settings.data_bucket
+FEEDBACK_BUCKET = settings.feedback_bucket
+FLOW_ARN = settings.flow_arn
+KB_NUM_RESULTS = settings.kb_num_results
 KB_OVERRIDE_SEARCH_TYPE = "SEMANTIC"
-KB_CONFIDENCE_THRESHOLD = 0.75
+KB_CONFIDENCE_THRESHOLD = settings.kb_confidence_threshold
+GUARDRAIL_ID = settings.guardrail_id
+GUARDRAIL_VERSION = settings.guardrail_version
 
-GUARDRAIL_ID = os.environ.get("GUARDRAIL_ID", "40rxiyd6epgz")
-GUARDRAIL_VERSION = os.environ.get("GUARDRAIL_VERSION", "4")
+session_kwargs = {"region_name": REGION}
+if AWS_PROFILE:
+    session_kwargs["profile_name"] = AWS_PROFILE
 
-# -----------------------
-# AWS Clients
-# -----------------------
-_session = boto3.Session(profile_name=AWS_PROFILE or None, region_name=REGION)
+_session = boto3.Session(**session_kwargs)
 
 bedrock_agent_runtime = _session.client("bedrock-agent-runtime")
 comprehend = _session.client("comprehend")
 a2i = _session.client("sagemaker-a2i-runtime")
 
 llm = ChatBedrock(
-    model_id="us.amazon.nova-pro-v1:0",   # us-east-1 cross-region inference profile
+    model_id=settings.llm_model_id,
     region_name=REGION,
     credentials_profile_name=AWS_PROFILE or None,
 )
 
-# -----------------------
-# LangGraph State
-# -----------------------
+
 class AgentState(TypedDict):
     question: str
     kb_answer: str
@@ -56,8 +60,7 @@ class AgentState(TypedDict):
 # -----------------------
 def supervisor_router(state: AgentState):
     """Entry point for the graph – routes to KB and Sentiment agents in parallel."""
-    print("Supervisor: Starting orchestration → KB & Sentiment agents.")
-    # Return the initial state to be passed to the parallel nodes
+    logger.info("Supervisor: Starting orchestration → KB & Sentiment agents.")
     return state
 
 # -----------------------
@@ -65,7 +68,7 @@ def supervisor_router(state: AgentState):
 # -----------------------
 def knowledge_agent(state: AgentState):
     query = state["question"]
-    print(f"KB Agent: Searching knowledge base for '{query}'...")
+    logger.info("KB Agent: Searching knowledge base for '%s'...", query)
     kb_answer = "No relevant FAQ found."
     confidence = 0.0
     try:
@@ -82,19 +85,16 @@ def knowledge_agent(state: AgentState):
         results = response.get("retrievalResults", [])
 
         if results:
-            # Sort and take top result
             top = sorted(results, key=lambda r: r.get("score", 0.0), reverse=True)[0]
             kb_answer = top.get("content", {}).get("text", "")
             confidence = float(top.get("score", 0.0))
 
-        print(f"KB Agent: Top match score = {confidence:.2f}")
-
-    except Exception as e:
-        print(f"KB Agent Error: {e}")
+        logger.info("KB Agent: Top match score = %.2f", confidence)
+    except Exception as exc:  # pragma: no cover - network/AWS path
+        logger.exception("KB Agent Error: %s", exc)
         kb_answer = "Error retrieving from knowledge base."
         confidence = 0.0
 
-    # Return only the state keys updated by this agent
     return {"kb_answer": kb_answer, "confidence": confidence}
 
 # -----------------------
@@ -102,17 +102,16 @@ def knowledge_agent(state: AgentState):
 # -----------------------
 def sentiment_agent(state: AgentState):
     text = state["question"]
-    print("Sentiment Agent: Analyzing sentiment...")
+    logger.info("Sentiment Agent: Analyzing sentiment...")
     sentiment = "NEUTRAL"
     try:
         response = comprehend.detect_sentiment(Text=text, LanguageCode="en")
         sentiment = response.get("Sentiment", "NEUTRAL")
-        print(f"Sentiment Agent: Detected '{sentiment}'")
-    except Exception as e:
-        print("Sentiment Agent Error:", e)
+        logger.info("Sentiment Agent: Detected '%s'", sentiment)
+    except Exception as exc:  # pragma: no cover - network/AWS path
+        logger.exception("Sentiment Agent Error: %s", exc)
         sentiment = "NEUTRAL"
 
-    # Return only the state keys updated by this agent
     return {"sentiment": sentiment}
 
 # -----------------------
@@ -120,20 +119,18 @@ def sentiment_agent(state: AgentState):
 # -----------------------
 def join_results(state: AgentState):
     """Synchronizes after KB and Sentiment complete."""
-    print("Join Node: Both KB and Sentiment agents finished.")
-    # LangGraph automatically merges the state updates from the parallel branches
-    # based on the keys returned by each agent.
+    logger.info("Join Node: Both KB and Sentiment agents finished.")
     return state
 
 # -----------------------
 # Agent 5: LLM Final Answer Generator  (with guardrails)
 # -----------------------
 def generate_final_answer(state: AgentState):
-    print("Final Generator: Synthesizing final response with LLM...")
+    logger.info("Final Generator: Synthesizing final response with LLM...")
 
     # Confidence floor: don't let the LLM improvise when KB has nothing useful
     if state["kb_answer"] in ("No relevant FAQ found.", "Error retrieving from knowledge base."):
-        print("Final Generator: KB answer is empty — skipping LLM to avoid hallucination, escalating.")
+        logger.info("Final Generator: KB answer is empty — skipping LLM to avoid hallucination, escalating.")
         return {"final_answer": (
             "I don't have enough information in our knowledge base to answer this accurately. "
             "I'm escalating your question to our support team for a reliable response."
@@ -141,23 +138,27 @@ def generate_final_answer(state: AgentState):
 
     # Hardened prompt: constrain the LLM to the KB source only
     prompt = ChatPromptTemplate.from_messages([
-        ("system",
-         "You are a helpful and empathetic customer support agent. "
-         "You MUST base your response ONLY on the FAQ Answer provided below. "
-         "Do NOT add information that is not present in the FAQ Answer. "
-         "If the FAQ Answer does not fully address the question, say so honestly "
-         "and suggest the customer contact the support team directly. "
-         "Do NOT speculate, invent details, or answer from general knowledge."),
-        ("human",
-         "Customer Question: {question}\n"
-         "Detected Sentiment: {sentiment}\n"
-         "FAQ Answer: {kb_answer}\n\n"
-         "Write a polite, professional response using only the FAQ Answer above.")
+        (
+            "system",
+            "You are a helpful and empathetic customer support agent. "
+            "You MUST base your response ONLY on the FAQ Answer provided below. "
+            "Do NOT add information that is not present in the FAQ Answer. "
+            "If the FAQ Answer does not fully address the question, say so honestly "
+            "and suggest the customer contact the support team directly. "
+            "Do NOT speculate, invent details, or answer from general knowledge.",
+        ),
+        (
+            "human",
+            "Customer Question: {question}\n"
+            "Detected Sentiment: {sentiment}\n"
+            "FAQ Answer: {kb_answer}\n\n"
+            "Write a polite, professional response using only the FAQ Answer above.",
+        ),
     ])
     messages = prompt.format_messages(
         question=state["question"],
         sentiment=state["sentiment"],
-        kb_answer=state["kb_answer"]
+        kb_answer=state["kb_answer"],
     )
 
     final_answer = "[Error generating response]"
@@ -176,16 +177,15 @@ def generate_final_answer(state: AgentState):
 
         # Detect if the guardrail blocked the output
         if not final_answer or final_answer.strip() == "":
-            print("Final Generator: Guardrail blocked the response.")
+            logger.warning("Final Generator: Guardrail blocked the response.")
             final_answer = (
                 "I wasn't able to generate a reliable answer based on our knowledge base. "
                 "Please contact our support team directly for assistance."
             )
         else:
-            print(f"Final Generator: Response generated ({len(final_answer)} chars).")
-
-    except Exception as e:
-        print(f"LLM Error: {e}")
+            logger.info("Final Generator: Response generated (%s chars).", len(final_answer))
+    except Exception as exc:  # pragma: no cover - network/AWS path
+        logger.exception("LLM Error: %s", exc)
 
     return {"final_answer": final_answer}
 
@@ -194,7 +194,7 @@ def generate_final_answer(state: AgentState):
 # Agent 6: Human Escalation (A2I) + Feedback Loop
 # -----------------------
 def human_agent(state: AgentState):
-    print("Human Agent: Escalating to A2I...")
+    logger.info("Human Agent: Escalating to A2I...")
     loop_name = f"loop-{int(time.time())}"
     final_answer = (
         "Your question has been escalated to our human review team. "
@@ -206,14 +206,12 @@ def human_agent(state: AgentState):
             FlowDefinitionArn=FLOW_ARN,
             HumanLoopInput={"InputContent": json.dumps({
                 "question": state["question"],
-                "faq_suggestion": state["kb_answer"]
+                "faq_suggestion": state["kb_answer"],
             })},
         )
-        print(f"  Escalation started → loop: {loop_name}")
-        print(f"  Answer will be processed automatically via EventBridge + Lambda.")
-
-    except Exception as e:
-        print(f"Human Agent Error: {e}")
+        logger.info("Escalation started → loop: %s", loop_name)
+    except Exception as exc:  # pragma: no cover - network/AWS path
+        logger.exception("Human Agent Error: %s", exc)
         loop_name = ""
 
     return {"final_answer": final_answer, "loop_name": loop_name}
@@ -224,13 +222,12 @@ def human_agent(state: AgentState):
 # -----------------------
 def confidence_router(state: AgentState):
     score = state.get("confidence", 0.0)
-    print(f"Router: Checking confidence = {score:.2f}")
+    logger.info("Router: Checking confidence = %.2f", score)
     if score >= KB_CONFIDENCE_THRESHOLD:
-        print("Router: High confidence → route to LLM response")
+        logger.info("Router: High confidence → route to LLM response")
         return "generator"
-    else:
-        print("Router: Low confidence → escalate to human review")
-        return "human"
+    logger.info("Router: Low confidence → escalate to human review")
+    return "human"
 
 # -----------------------
 # Build LangGraph
@@ -245,22 +242,16 @@ graph.add_node("generator", generate_final_answer)
 graph.add_node("human", human_agent)
 
 graph.set_entry_point("supervisor")
-
-# Parallel branches
 graph.add_edge("supervisor", "kb")
 graph.add_edge("supervisor", "sentiment")
-
-# Synchronize
 graph.add_edge("kb", "join_results")
 graph.add_edge("sentiment", "join_results")
-
-# Conditional route
 graph.add_conditional_edges("join_results", confidence_router, {
     "generator": "generator",
-    "human": "human"
+    "human": "human",
 })
-
 graph.add_edge("generator", END)
 graph.add_edge("human", END)
 
 app = graph.compile()
+

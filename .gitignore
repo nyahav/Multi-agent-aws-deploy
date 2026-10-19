@@ -28,6 +28,18 @@ old/
 .env
 *.env.local
 
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
+
+# Project tracking
+pratical-plan-to-excute.md
+
 # IDE
 .vscode/
 .idea/

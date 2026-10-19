@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: demo-metrics
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: multi-agent-langgraph
+    app.kubernetes.io/instance: demo
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - default
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: multi-agent-langgraph
+      app.kubernetes.io/instance: demo
+      metrics: "true"
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

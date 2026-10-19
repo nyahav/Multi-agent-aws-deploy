@@ -1,16 +1,53 @@
-import os
-import json
+import time
+
 import boto3
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel
-from app.main import app as graph_app, REGION, GUARDRAIL_ID, GUARDRAIL_VERSION
 
-api = FastAPI(title="Multi-Agent Customer Support API")
+from app.config import _clear_empty_aws_profile_env, settings
+from app.main import app as graph_app
 
-_session = boto3.Session(
-    profile_name=os.environ.get("AWS_PROFILE") or None,
-    region_name=REGION,
+_clear_empty_aws_profile_env()
+
+api = FastAPI(
+    title=settings.api_title,
+    description="Customer support agent API for a production-quality support workflow.",
+    version="1.0.0",
 )
+
+http_requests_total = Counter(
+    "http_requests_total",
+    "Total HTTP requests processed by the API",
+    labelnames=("method", "path", "status_code"),
+)
+http_request_duration_seconds = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request latency in seconds",
+    labelnames=("method", "path", "status_code"),
+)
+
+@api.middleware("http")
+async def metrics_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration = time.perf_counter() - start
+    status_code = str(response.status_code)
+    labels = {"method": request.method, "path": request.url.path, "status_code": status_code}
+    http_requests_total.labels(**labels).inc()
+    http_request_duration_seconds.labels(**labels).observe(duration)
+    return response
+
+aws_profile = settings.aws_profile
+if isinstance(aws_profile, str):
+    aws_profile = aws_profile.strip() or None
+
+session_kwargs = {"region_name": settings.region}
+if aws_profile:
+    session_kwargs["profile_name"] = aws_profile
+
+_session = boto3.Session(**session_kwargs)
 _bedrock = _session.client("bedrock-runtime")
 
 OFF_TOPIC_MSG = (
@@ -39,9 +76,9 @@ def _is_in_domain(question: str) -> bool:
         verdict = response["output"]["message"]["content"][0]["text"].strip().upper()
         print(f"Domain check: '{question[:60]}' → {verdict}", flush=True)
         return verdict.startswith("YES")
-    except Exception as e:
-        print(f"Domain check error: {e}", flush=True)
-        return True  # fail open
+    except Exception as exc:
+        print(f"Domain check error: {exc}", flush=True)
+        return True
 
 
 class AskRequest(BaseModel):
@@ -54,9 +91,33 @@ class AskResponse(BaseModel):
     escalated: bool
 
 
+@api.get("/")
+def root():
+    return {
+        "service": settings.api_title,
+        "status": "ok",
+        "region": settings.region,
+    }
+
+
+@api.get("/metrics")
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @api.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "service": settings.api_title}
+
+
+@api.get("/healthz")
+def healthz():
+    return {"status": "ok", "service": settings.api_title}
+
+
+@api.get("/ready")
+def ready():
+    return {"status": "ready", "service": settings.api_title}
 
 
 @api.post("/ask", response_model=AskResponse)
@@ -65,7 +126,7 @@ def ask(req: AskRequest):
         return AskResponse(answer=OFF_TOPIC_MSG, confidence=0.0, escalated=False)
 
     result = graph_app.invoke({"question": req.question})
-    escalated = result.get("confidence", 1.0) < 0.75
+    escalated = result.get("confidence", 1.0) < settings.kb_confidence_threshold
     return AskResponse(
         answer=result.get("final_answer", ""),
         confidence=result.get("confidence", 0.0),

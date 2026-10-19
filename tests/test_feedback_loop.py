@@ -14,18 +14,19 @@ Run from the project root:
     python scripts/test_feedback_loop.py
 """
 
-import sys, os
+import os
+import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import json, time, boto3
 
-# ---------- config (mirrors main.py) ----------
-REGION        = "eu-west-1"
-AWS_PROFILE   = "aws-sandbox-personal-36"
-FEEDBACK_BUCKET = "feedback-bucket-kni9r8"
-DATA_BUCKET     = "data-bucket-kni9r8"
-KB_ID           = "Q0XGDUOZRR"
-DS_ID           = "5SONGOZDXF"
+# ---------- config (mirrors main.py, without hardcoded personal credentials) ----------
+REGION        = os.getenv("AWS_REGION", "eu-west-1")
+AWS_PROFILE   = os.getenv("AWS_PROFILE")
+FEEDBACK_BUCKET = os.getenv("FEEDBACK_BUCKET", "feedback-bucket-kni9r8")
+DATA_BUCKET     = os.getenv("DATA_BUCKET", "data-bucket-kni9r8")
+KB_ID           = os.getenv("KNOWLEDGE_BASE_ID", "Q0XGDUOZRR")
+DS_ID           = os.getenv("DATA_SOURCE_ID", "5SONGOZDXF")
 
 # Mock Q&A to inject
 MOCK_QUESTION = "Can I get a refund for a cancelled subscription?"
