@@ -89,7 +89,7 @@ Final exported images:
 
 ### Grafana dashboard overview
 
-![Grafana dashboard overview](docs/Grafana%20screenshot%20multi-agent%20langGraph%20API%20overview-under%20Load.png)
+![Grafana dashboard overview](docs/grafana-dashboard-overview.png)
 
 ---
 
