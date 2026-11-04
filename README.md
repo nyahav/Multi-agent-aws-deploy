@@ -37,7 +37,7 @@ This project implements a multi-agent support workflow designed for the followin
 4. If the confidence is high and the answer is grounded, the app returns a final answer.
 5. If the answer is low confidence, or the request is not safe or relevant, it routes to human review or a fallback path.
 
-The codebase already contains a working local application stack, monitoring setup, environment abstractions, and AWS-aware configuration patterns. It is designed to be honest about what is verified locally versus what still requires a real AWS account and IAM access.
+The codebase already contains a working local application stack, monitoring setup, environment abstractions, and AWS-aware configuration patterns. The AWS-backed application workflow has also been exercised against live AWS services. The Terraform EKS infrastructure target is a separate layer and has not yet been applied to AWS.
 
 ## Technology Stack
 
@@ -109,14 +109,11 @@ The repo is not a blank-slate project. It already contains a working multi-agent
 
 ### AWS and cloud target status
 
-The project includes a dev/test EKS design, but a live AWS apply is intentionally blocked until the following are true:
+The Bedrock, Comprehend, and SageMaker A2I application integrations have been tested against live AWS services. This verifies the app's runtime integrations, but does not verify the Terraform EKS infrastructure.
 
-- a valid AWS account exists
-- billing is active
-- IAM permissions are available
-- the target VPC/EKS resources are explicitly approved for creation
+The dev/test EKS design has not yet been applied in a real AWS account. Creating it still requires an account with active billing, suitable IAM permissions, and approval for the VPC/EKS resources and associated costs.
 
-This project remains intentionally honest about that boundary.
+The live AWS application testing is not an emulator test and is not part of the CI workflow described below.
 
 ---
 
@@ -354,7 +351,7 @@ The workflow validates:
 - Terraform format/init/validate
 - Helm lint
 
-This gives the repo a real validation baseline without claiming live cloud deployment readiness.
+This gives the repo a validation baseline without claiming that the Terraform infrastructure is ready for or has been deployed to AWS.
 
 ---
 
@@ -376,7 +373,7 @@ The intended architecture is:
 - remote Terraform state in S3
 - DynamoDB state locking
 
-This is a designed architecture for a small AWS project target and is intentionally not presented as a live deployment until AWS prerequisites are satisfied.
+This is a designed architecture for a small AWS project target. The AWS-backed application flow has been tested live, but this infrastructure configuration has not been applied to a real AWS account.
 
 ---
 
@@ -384,10 +381,10 @@ This is a designed architecture for a small AWS project target and is intentiona
 
 The project is intentionally transparent about what is not yet live in AWS:
 
-- no real AWS EKS apply has been executed in this environment
+- the Terraform VPC/EKS design has not been applied to a real AWS account
+- no real EKS workload deployment is claimed
 - no real production deployment is claimed
-- no cloud teardown is claimed without valid AWS account access
-- live AWS validation depends on IAM permissions and billing approval
+- applying or tearing down the cloud infrastructure requires AWS permissions and billing approval
 
 This honesty is part of the engineering quality of the repo.
 
@@ -419,13 +416,14 @@ Common debugging paths:
 
 ## Final project status
 
-This project is in a strong operational state for local development, local Kubernetes deployment, observability, and structure validation. It is also clearly structured for a future AWS/EKS target, but the cloud deployment step remains intentionally gated behind real AWS prerequisites.
+This project has a verified local development/Kubernetes/observability path and the AWS-backed application workflow has been exercised against live Bedrock, Comprehend, and SageMaker A2I services. The Terraform VPC/EKS target is documented and statically validated in CI, but has not yet been applied to real AWS.
 
 The project is therefore best described as:
 
 - verified locally
 - documented honestly
-- ready for real AWS onboarding when credentials and billing are available
+- application integrations tested against live AWS services
+- infrastructure design ready for a separately approved AWS EKS validation
 
 ---
 
@@ -440,5 +438,4 @@ The project is therefore best described as:
 
 ## Closing note
 
-The goal of this repository is not to claim more than it has proven. It is to show a real, working multi-agent application architecture, a clearly documented local Kubernetes and observability path, a realistic AWS/EKS design, and a disciplined engineering workflow that can be extended when the environment and account prerequisites become available.
-
+The goal of this repository is not to claim more than it has proven. It is to show a real, working multi-agent application architecture, AWS-backed application integrations tested against live services, a clearly documented local Kubernetes and observability path, a realistic AWS/EKS design, and a disciplined engineering workflow for validating the infrastructure separately.
