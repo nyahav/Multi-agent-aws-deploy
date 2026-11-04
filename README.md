@@ -102,7 +102,7 @@ The repo is not a blank-slate project. It already contains a working multi-agent
 - FastAPI service runs and exposes health/readiness endpoints
 - Prometheus metrics are emitted from the app
 - Prometheus and Grafana run successfully in a local Kubernetes stack
-- Helm chart installs and validates for the app
+- Helm chart lint and Kubernetes server-side manifest validation pass locally
 - Terraform scaffold validates locally without needing a live AWS account
 - CI workflow exists for app validation, Docker build checks, Terraform validation, and Helm lint
 - Secret scan prevents basic credential leakage patterns in the repo
@@ -110,6 +110,8 @@ The repo is not a blank-slate project. It already contains a working multi-agent
 ### AWS and cloud target status
 
 The Bedrock, Comprehend, and SageMaker A2I application integrations have been tested against live AWS services. This verifies the app's runtime integrations, but does not verify the Terraform EKS infrastructure.
+
+LocalStack testing exercised Terraform planning and VPC/network-related AWS API operations, but EKS cluster creation was blocked by the active LocalStack license. The Python smoke tests, Docker build, Terraform checks, Helm validation, and cleanup results are documented in the [testing plan](testing%20plan.md).
 
 The dev/test EKS design has not yet been applied in a real AWS account. Creating it still requires an account with active billing, suitable IAM permissions, and approval for the VPC/EKS resources and associated costs.
 
