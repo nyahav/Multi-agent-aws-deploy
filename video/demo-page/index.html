@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Multi-Agent Support Console (mocked demo)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">Trading Platform Support</span>
+        <span class="brand-sub">· Multi-Agent Console</span>
+      </div>
+      <div class="topbar-right">
+        <span class="pill mono">FastAPI /ask</span>
+        <span class="pill mono">LangGraph</span>
+        <span class="pill pill-mock">● simulated replay · mocked data</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Chat -->
+      <section class="chat">
+        <div class="panel-title">Support chat</div>
+        <div class="messages" id="messages"></div>
+        <div class="composer">
+          <div class="input-wrap">
+            <input id="question" type="text" autocomplete="off" spellcheck="false" placeholder="Ask a question…" />
+            <div class="caret" id="caret"></div>
+          </div>
+          <button class="send" id="send" tabindex="-1">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Center: gate + graph + trace -->
+      <section class="center">
+        <div class="gate-strip">
+          <span class="gate-step mono" id="gate-api">POST /ask</span>
+          <span class="gate-arrow">→</span>
+          <span class="gate-step gate-main" id="gate">
+            <span class="gate-title">Domain gate</span>
+            <span class="gate-sub mono">boto3 converse() · YES/NO</span>
+          </span>
+          <span class="gate-arrow">→</span>
+          <span class="gate-result mono" id="gate-result">waiting</span>
+          <span class="gate-note">runs before the graph</span>
+        </div>
+        <div class="graph-wrap">
+          <svg id="graph" viewBox="0 0 610 356" width="610" height="356"></svg>
+          <div class="graph-badge" id="badge-not-invoked">LangGraph not invoked · no LLM call</div>
+          <div class="graph-chip" id="chip-later">⏱ later · human review completed</div>
+        </div>
+        <div class="trace">
+          <div class="trace-head"><span>trace</span><span class="mono muted">agent steps · UTC</span></div>
+          <div class="trace-body" id="trace"></div>
+        </div>
+      </section>
+
+      <!-- Right panel -->
+      <aside class="side">
+        <div class="card">
+          <div class="card-title">Sentiment <span class="svc">Comprehend</span></div>
+          <div class="row"><span class="big" id="sent-label">—</span><span class="mono muted" id="sent-score"></span></div>
+          <div class="bar"><div class="bar-fill" id="sent-bar"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">KB confidence <span class="svc">Bedrock KB</span></div>
+          <div class="row"><span class="big mono" id="conf-value">—</span><span class="mono muted">threshold 0.75</span></div>
+          <div class="bar"><div class="bar-fill" id="conf-bar"></div><div class="bar-tick" style="left:75%"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Guardrail <span class="svc">v4</span></div>
+          <div class="status" id="guard-status">idle</div>
+          <div class="kv"><span>Content filters</span><span class="mono">HIGH</span></div>
+          <div class="kv"><span>Contextual grounding</span><span class="mono" id="guard-ground">—</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Route</div>
+          <div class="route" id="route">—</div>
+        </div>
+        <div class="card card-learn" id="learn">
+          <div class="card-title">Same question, after review</div>
+          <div class="learn-row">
+            <div><div class="mono muted small">before</div><div class="learn-num amber mono">0.31</div></div>
+            <div class="learn-arrow">→</div>
+            <div><div class="mono muted small">after</div><div class="learn-num green mono">0.88</div></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="scenarios.js"></script>
+  <script src="graph.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
