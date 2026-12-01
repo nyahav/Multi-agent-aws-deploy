@@ -1,0 +1,789 @@
+{
+  "grounded": {
+    "frames": 282,
+    "events": [
+      {
+        "frame": 12,
+        "kind": "key"
+      },
+      {
+        "frame": 14,
+        "kind": "key"
+      },
+      {
+        "frame": 15,
+        "kind": "key"
+      },
+      {
+        "frame": 16,
+        "kind": "key"
+      },
+      {
+        "frame": 17,
+        "kind": "key"
+      },
+      {
+        "frame": 19,
+        "kind": "key"
+      },
+      {
+        "frame": 21,
+        "kind": "key"
+      },
+      {
+        "frame": 22,
+        "kind": "key"
+      },
+      {
+        "frame": 24,
+        "kind": "key"
+      },
+      {
+        "frame": 26,
+        "kind": "key"
+      },
+      {
+        "frame": 28,
+        "kind": "key"
+      },
+      {
+        "frame": 29,
+        "kind": "key"
+      },
+      {
+        "frame": 31,
+        "kind": "key"
+      },
+      {
+        "frame": 32,
+        "kind": "key"
+      },
+      {
+        "frame": 34,
+        "kind": "key"
+      },
+      {
+        "frame": 35,
+        "kind": "key"
+      },
+      {
+        "frame": 37,
+        "kind": "key"
+      },
+      {
+        "frame": 39,
+        "kind": "key"
+      },
+      {
+        "frame": 40,
+        "kind": "key"
+      },
+      {
+        "frame": 42,
+        "kind": "key"
+      },
+      {
+        "frame": 44,
+        "kind": "key"
+      },
+      {
+        "frame": 45,
+        "kind": "key"
+      },
+      {
+        "frame": 47,
+        "kind": "key"
+      },
+      {
+        "frame": 49,
+        "kind": "key"
+      },
+      {
+        "frame": 52,
+        "kind": "key"
+      },
+      {
+        "frame": 54,
+        "kind": "key"
+      },
+      {
+        "frame": 55,
+        "kind": "key"
+      },
+      {
+        "frame": 57,
+        "kind": "key"
+      },
+      {
+        "frame": 59,
+        "kind": "key"
+      },
+      {
+        "frame": 61,
+        "kind": "key"
+      },
+      {
+        "frame": 62,
+        "kind": "key"
+      },
+      {
+        "frame": 63,
+        "kind": "key"
+      },
+      {
+        "frame": 66,
+        "kind": "key"
+      },
+      {
+        "frame": 68,
+        "kind": "key"
+      },
+      {
+        "frame": 69,
+        "kind": "key"
+      },
+      {
+        "frame": 70,
+        "kind": "key"
+      },
+      {
+        "frame": 78,
+        "kind": "submit"
+      },
+      {
+        "frame": 92,
+        "kind": "gate_yes"
+      },
+      {
+        "frame": 99,
+        "kind": "node"
+      },
+      {
+        "frame": 114,
+        "kind": "node"
+      },
+      {
+        "frame": 156,
+        "kind": "node"
+      },
+      {
+        "frame": 168,
+        "kind": "route"
+      },
+      {
+        "frame": 180,
+        "kind": "node"
+      },
+      {
+        "frame": 201,
+        "kind": "pass"
+      },
+      {
+        "frame": 207,
+        "kind": "answer"
+      }
+    ]
+  },
+  "out_of_domain": {
+    "frames": 192,
+    "events": [
+      {
+        "frame": 9,
+        "kind": "key"
+      },
+      {
+        "frame": 10,
+        "kind": "key"
+      },
+      {
+        "frame": 12,
+        "kind": "key"
+      },
+      {
+        "frame": 14,
+        "kind": "key"
+      },
+      {
+        "frame": 16,
+        "kind": "key"
+      },
+      {
+        "frame": 17,
+        "kind": "key"
+      },
+      {
+        "frame": 18,
+        "kind": "key"
+      },
+      {
+        "frame": 19,
+        "kind": "key"
+      },
+      {
+        "frame": 21,
+        "kind": "key"
+      },
+      {
+        "frame": 22,
+        "kind": "key"
+      },
+      {
+        "frame": 23,
+        "kind": "key"
+      },
+      {
+        "frame": 24,
+        "kind": "key"
+      },
+      {
+        "frame": 26,
+        "kind": "key"
+      },
+      {
+        "frame": 27,
+        "kind": "key"
+      },
+      {
+        "frame": 27,
+        "kind": "key"
+      },
+      {
+        "frame": 29,
+        "kind": "key"
+      },
+      {
+        "frame": 30,
+        "kind": "key"
+      },
+      {
+        "frame": 31,
+        "kind": "key"
+      },
+      {
+        "frame": 33,
+        "kind": "key"
+      },
+      {
+        "frame": 34,
+        "kind": "key"
+      },
+      {
+        "frame": 35,
+        "kind": "key"
+      },
+      {
+        "frame": 36,
+        "kind": "key"
+      },
+      {
+        "frame": 38,
+        "kind": "key"
+      },
+      {
+        "frame": 39,
+        "kind": "key"
+      },
+      {
+        "frame": 41,
+        "kind": "key"
+      },
+      {
+        "frame": 42,
+        "kind": "key"
+      },
+      {
+        "frame": 44,
+        "kind": "key"
+      },
+      {
+        "frame": 45,
+        "kind": "key"
+      },
+      {
+        "frame": 46,
+        "kind": "key"
+      },
+      {
+        "frame": 47,
+        "kind": "key"
+      },
+      {
+        "frame": 47,
+        "kind": "key"
+      },
+      {
+        "frame": 50,
+        "kind": "key"
+      },
+      {
+        "frame": 51,
+        "kind": "key"
+      },
+      {
+        "frame": 52,
+        "kind": "key"
+      },
+      {
+        "frame": 53,
+        "kind": "key"
+      },
+      {
+        "frame": 54,
+        "kind": "key"
+      },
+      {
+        "frame": 56,
+        "kind": "key"
+      },
+      {
+        "frame": 58,
+        "kind": "key"
+      },
+      {
+        "frame": 66,
+        "kind": "submit"
+      },
+      {
+        "frame": 81,
+        "kind": "gate_no"
+      },
+      {
+        "frame": 93,
+        "kind": "reject"
+      }
+    ]
+  },
+  "feedback": {
+    "frames": 522,
+    "events": [
+      {
+        "frame": 8,
+        "kind": "key"
+      },
+      {
+        "frame": 9,
+        "kind": "key"
+      },
+      {
+        "frame": 10,
+        "kind": "key"
+      },
+      {
+        "frame": 11,
+        "kind": "key"
+      },
+      {
+        "frame": 12,
+        "kind": "key"
+      },
+      {
+        "frame": 12,
+        "kind": "key"
+      },
+      {
+        "frame": 15,
+        "kind": "key"
+      },
+      {
+        "frame": 15,
+        "kind": "key"
+      },
+      {
+        "frame": 16,
+        "kind": "key"
+      },
+      {
+        "frame": 18,
+        "kind": "key"
+      },
+      {
+        "frame": 19,
+        "kind": "key"
+      },
+      {
+        "frame": 20,
+        "kind": "key"
+      },
+      {
+        "frame": 21,
+        "kind": "key"
+      },
+      {
+        "frame": 22,
+        "kind": "key"
+      },
+      {
+        "frame": 24,
+        "kind": "key"
+      },
+      {
+        "frame": 25,
+        "kind": "key"
+      },
+      {
+        "frame": 26,
+        "kind": "key"
+      },
+      {
+        "frame": 27,
+        "kind": "key"
+      },
+      {
+        "frame": 28,
+        "kind": "key"
+      },
+      {
+        "frame": 30,
+        "kind": "key"
+      },
+      {
+        "frame": 31,
+        "kind": "key"
+      },
+      {
+        "frame": 32,
+        "kind": "key"
+      },
+      {
+        "frame": 33,
+        "kind": "key"
+      },
+      {
+        "frame": 35,
+        "kind": "key"
+      },
+      {
+        "frame": 37,
+        "kind": "key"
+      },
+      {
+        "frame": 38,
+        "kind": "key"
+      },
+      {
+        "frame": 39,
+        "kind": "key"
+      },
+      {
+        "frame": 41,
+        "kind": "key"
+      },
+      {
+        "frame": 42,
+        "kind": "key"
+      },
+      {
+        "frame": 43,
+        "kind": "key"
+      },
+      {
+        "frame": 44,
+        "kind": "key"
+      },
+      {
+        "frame": 45,
+        "kind": "key"
+      },
+      {
+        "frame": 47,
+        "kind": "key"
+      },
+      {
+        "frame": 48,
+        "kind": "key"
+      },
+      {
+        "frame": 49,
+        "kind": "key"
+      },
+      {
+        "frame": 51,
+        "kind": "key"
+      },
+      {
+        "frame": 52,
+        "kind": "key"
+      },
+      {
+        "frame": 53,
+        "kind": "key"
+      },
+      {
+        "frame": 54,
+        "kind": "key"
+      },
+      {
+        "frame": 55,
+        "kind": "key"
+      },
+      {
+        "frame": 57,
+        "kind": "key"
+      },
+      {
+        "frame": 58,
+        "kind": "key"
+      },
+      {
+        "frame": 60,
+        "kind": "submit"
+      },
+      {
+        "frame": 74,
+        "kind": "gate_yes"
+      },
+      {
+        "frame": 81,
+        "kind": "node"
+      },
+      {
+        "frame": 96,
+        "kind": "node"
+      },
+      {
+        "frame": 132,
+        "kind": "node"
+      },
+      {
+        "frame": 144,
+        "kind": "route_low"
+      },
+      {
+        "frame": 156,
+        "kind": "escalate"
+      },
+      {
+        "frame": 180,
+        "kind": "review"
+      },
+      {
+        "frame": 207,
+        "kind": "loop_step"
+      },
+      {
+        "frame": 225,
+        "kind": "loop_step"
+      },
+      {
+        "frame": 243,
+        "kind": "loop_step"
+      },
+      {
+        "frame": 261,
+        "kind": "loop_step"
+      },
+      {
+        "frame": 294,
+        "kind": "reindex"
+      },
+      {
+        "frame": 330,
+        "kind": "key"
+      },
+      {
+        "frame": 331,
+        "kind": "key"
+      },
+      {
+        "frame": 332,
+        "kind": "key"
+      },
+      {
+        "frame": 333,
+        "kind": "key"
+      },
+      {
+        "frame": 335,
+        "kind": "key"
+      },
+      {
+        "frame": 335,
+        "kind": "key"
+      },
+      {
+        "frame": 337,
+        "kind": "key"
+      },
+      {
+        "frame": 337,
+        "kind": "key"
+      },
+      {
+        "frame": 338,
+        "kind": "key"
+      },
+      {
+        "frame": 339,
+        "kind": "key"
+      },
+      {
+        "frame": 340,
+        "kind": "key"
+      },
+      {
+        "frame": 342,
+        "kind": "key"
+      },
+      {
+        "frame": 342,
+        "kind": "key"
+      },
+      {
+        "frame": 344,
+        "kind": "key"
+      },
+      {
+        "frame": 345,
+        "kind": "key"
+      },
+      {
+        "frame": 346,
+        "kind": "key"
+      },
+      {
+        "frame": 346,
+        "kind": "key"
+      },
+      {
+        "frame": 347,
+        "kind": "key"
+      },
+      {
+        "frame": 348,
+        "kind": "key"
+      },
+      {
+        "frame": 349,
+        "kind": "key"
+      },
+      {
+        "frame": 350,
+        "kind": "key"
+      },
+      {
+        "frame": 351,
+        "kind": "key"
+      },
+      {
+        "frame": 352,
+        "kind": "key"
+      },
+      {
+        "frame": 353,
+        "kind": "key"
+      },
+      {
+        "frame": 354,
+        "kind": "key"
+      },
+      {
+        "frame": 356,
+        "kind": "key"
+      },
+      {
+        "frame": 357,
+        "kind": "key"
+      },
+      {
+        "frame": 359,
+        "kind": "key"
+      },
+      {
+        "frame": 359,
+        "kind": "key"
+      },
+      {
+        "frame": 360,
+        "kind": "key"
+      },
+      {
+        "frame": 361,
+        "kind": "key"
+      },
+      {
+        "frame": 362,
+        "kind": "key"
+      },
+      {
+        "frame": 364,
+        "kind": "key"
+      },
+      {
+        "frame": 365,
+        "kind": "key"
+      },
+      {
+        "frame": 366,
+        "kind": "key"
+      },
+      {
+        "frame": 367,
+        "kind": "key"
+      },
+      {
+        "frame": 368,
+        "kind": "key"
+      },
+      {
+        "frame": 369,
+        "kind": "key"
+      },
+      {
+        "frame": 370,
+        "kind": "key"
+      },
+      {
+        "frame": 371,
+        "kind": "key"
+      },
+      {
+        "frame": 372,
+        "kind": "key"
+      },
+      {
+        "frame": 373,
+        "kind": "key"
+      },
+      {
+        "frame": 378,
+        "kind": "submit"
+      },
+      {
+        "frame": 389,
+        "kind": "gate_yes"
+      },
+      {
+        "frame": 395,
+        "kind": "node"
+      },
+      {
+        "frame": 405,
+        "kind": "node"
+      },
+      {
+        "frame": 432,
+        "kind": "node"
+      },
+      {
+        "frame": 441,
+        "kind": "route"
+      },
+      {
+        "frame": 449,
+        "kind": "node"
+      },
+      {
+        "frame": 462,
+        "kind": "pass"
+      },
+      {
+        "frame": 467,
+        "kind": "answer"
+      },
+      {
+        "frame": 471,
+        "kind": "learned"
+      }
+    ]
+  }
+}

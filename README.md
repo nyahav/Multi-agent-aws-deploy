@@ -1,5 +1,16 @@
 # Multi-Agent Customer Support on AWS and Kubernetes
 
+## See it in action
+
+<p align="center">
+  <img src="video/out/highlight-feedback-loop.gif" alt="Self-improving loop: a low-confidence question is escalated to SageMaker A2I, the human answer is written back to the knowledge base, and the same question is then answered automatically" width="900" />
+</p>
+
+<p align="center"><em>The self-improving loop: confidence 0.31 → escalated to a human via SageMaker A2I → answer written back to the knowledge base through EventBridge + Lambda → same question answered automatically (0.88).<br/>Simulated replay with mocked data. The real flows run in <code>app/api.py</code> and <code>app/main.py</code>.</em></p>
+
+<!-- Replace the link below with the GitHub-hosted video URL (https://github.com/user-attachments/assets/...) once uploaded. -->
+<p align="center"><strong>▶ <a href="video/out/multi-agent-demo.mp4">Watch the full 58-second demo</a></strong> · <a href="video/README.md">How the video was built</a></p>
+
 A practical multi-agent customer support project built around FastAPI, LangGraph, Amazon Bedrock, Amazon Comprehend, and SageMaker A2I. The project demonstrates a real application flow for knowledge retrieval, sentiment analysis, confidence-based routing, guardrails, and human review escalation.
 
 The repository is intentionally structured as both a working application and a realistic cloud-native learning project: it can run locally in Kubernetes, exposes Prometheus metrics, supports Grafana observability, and includes a Terraform-based EKS design for a dev/test AWS target.
@@ -189,6 +200,11 @@ The project is organized around the actual runtime flow of the system:
 │   ├── variables.tf                    # Input variables for the EKS design
 │   ├── outputs.tf                     # Terraform outputs for resource access
 │   └── ...
+├── video/                              # Demo video pipeline: mocked demo page → Playwright → Remotion
+│   ├── demo-page/                      # Deterministic console UI with mocked scenarios
+│   ├── recorder/                       # Playwright frame-accurate recorder
+│   ├── remotion/                       # Video composition (scenes, captions, audio)
+│   └── out/                            # Rendered demo MP4 and README GIF
 ├── tests/                              # Validation suite for app quality gates
 │   ├── test_app_health.py             # Health and readiness checks
 │   ├── test_config.py                 # Config and environment validation
