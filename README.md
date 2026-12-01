@@ -6,13 +6,7 @@
   <img src="video/out/highlight-feedback-loop.gif" alt="Self-improving loop: a low-confidence question is escalated to SageMaker A2I, the human answer is written back to the knowledge base, and the same question is then answered automatically" width="900" />
 </p>
 
-<p align="center"><em>The self-improving loop: confidence 0.31 → escalated to a human via SageMaker A2I → answer written back to the knowledge base through EventBridge + Lambda → same question answered automatically (0.88).<br/>Simulated replay with mocked data. The real flows run in <code>app/api.py</code> and <code>app/main.py</code>.</em></p>
-
-<p align="center"><strong>▶ Full 58-second demo</strong> · <a href="video/README.md">How the video was built</a></p>
-
-<p align="center">
-https://github.com/user-attachments/assets/7704c157-7519-4056-8d67-584bd62e0a2a
-</p>
+<p align="center"><strong><a href="https://github.com/user-attachments/assets/7704c157-7519-4056-8d67-584bd62e0a2a">▶ Full 58-second demo</a></strong> · <a href="video/README.md">How the video was built</a></p>
 
 A practical multi-agent customer support project built around FastAPI, LangGraph, Amazon Bedrock, Amazon Comprehend, and SageMaker A2I. The project demonstrates a real application flow for knowledge retrieval, sentiment analysis, confidence-based routing, guardrails, and human review escalation.
 
