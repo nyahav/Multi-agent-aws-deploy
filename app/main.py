@@ -4,8 +4,6 @@ import time
 from typing import TypedDict
 
 import boto3
-from langchain_aws import ChatBedrock
-from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import END, StateGraph
 
 from app.config import _clear_empty_aws_profile_env, settings
@@ -36,13 +34,27 @@ if AWS_PROFILE:
 _session = boto3.Session(**session_kwargs)
 
 bedrock_agent_runtime = _session.client("bedrock-agent-runtime")
+bedrock_runtime = _session.client("bedrock-runtime")
 comprehend = _session.client("comprehend")
 a2i = _session.client("sagemaker-a2i-runtime")
 
-llm = ChatBedrock(
-    model_id=settings.llm_model_id,
-    region_name=REGION,
-    credentials_profile_name=AWS_PROFILE or None,
+NO_KB_ANSWER = (
+    "I don't have enough information in our knowledge base to answer this accurately. "
+    "I'm escalating your question to our support team for a reliable response."
+)
+FALLBACK_ANSWER = (
+    "I wasn't able to generate a reliable answer based on our knowledge base. "
+    "Please contact our support team directly for assistance."
+)
+_NO_KB_SENTINELS = ("No relevant FAQ found.", "Error retrieving from knowledge base.")
+
+GENERATOR_SYSTEM_PROMPT = (
+    "You are a helpful and empathetic customer support agent. "
+    "You MUST base your response ONLY on the FAQ Answer provided below. "
+    "Do NOT add information that is not present in the FAQ Answer. "
+    "If the FAQ Answer does not fully address the question, say so honestly "
+    "and suggest the customer contact the support team directly. "
+    "Do NOT speculate, invent details, or answer from general knowledge."
 )
 
 
@@ -125,69 +137,71 @@ def join_results(state: AgentState):
 # -----------------------
 # Agent 5: LLM Final Answer Generator  (with guardrails)
 # -----------------------
+def _converse(**kwargs):
+    """Single entry point for the generator's Bedrock call (replaced in tests)."""
+    return bedrock_runtime.converse(**kwargs)
+
+
 def generate_final_answer(state: AgentState):
     logger.info("Final Generator: Synthesizing final response with LLM...")
 
-    # Confidence floor: don't let the LLM improvise when KB has nothing useful
-    if state["kb_answer"] in ("No relevant FAQ found.", "Error retrieving from knowledge base."):
-        logger.info("Final Generator: KB answer is empty — skipping LLM to avoid hallucination, escalating.")
-        return {"final_answer": (
-            "I don't have enough information in our knowledge base to answer this accurately. "
-            "I'm escalating your question to our support team for a reliable response."
-        )}
+    # Confidence floor: don't let the LLM improvise when the KB has nothing useful
+    if not state["kb_answer"] or state["kb_answer"] in _NO_KB_SENTINELS:
+        logger.info("Final Generator: no usable KB answer — skipping LLM, escalating.")
+        return {"final_answer": NO_KB_ANSWER}
 
-    # Hardened prompt: constrain the LLM to the KB source only
-    prompt = ChatPromptTemplate.from_messages([
-        (
-            "system",
-            "You are a helpful and empathetic customer support agent. "
-            "You MUST base your response ONLY on the FAQ Answer provided below. "
-            "Do NOT add information that is not present in the FAQ Answer. "
-            "If the FAQ Answer does not fully address the question, say so honestly "
-            "and suggest the customer contact the support team directly. "
-            "Do NOT speculate, invent details, or answer from general knowledge.",
-        ),
-        (
-            "human",
-            "Customer Question: {question}\n"
-            "Detected Sentiment: {sentiment}\n"
-            "FAQ Answer: {kb_answer}\n\n"
-            "Write a polite, professional response using only the FAQ Answer above.",
-        ),
-    ])
-    messages = prompt.format_messages(
-        question=state["question"],
-        sentiment=state["sentiment"],
-        kb_answer=state["kb_answer"],
+    # Fail closed: never call the model without the guardrail that checks its output
+    if not GUARDRAIL_ID or not GUARDRAIL_VERSION:
+        logger.error("Final Generator: GUARDRAIL_ID / GUARDRAIL_VERSION not configured; refusing to answer.")
+        return {"final_answer": FALLBACK_ANSWER}
+
+    user_text = (
+        f"Customer Question: {state['question']}\n"
+        f"Detected Sentiment: {state['sentiment']}\n"
+        f"FAQ Answer: {state['kb_answer']}\n\n"
+        "Write a polite, professional response using only the FAQ Answer above."
     )
+    # Tag the grounding source and the query so the contextual grounding check
+    # actually evaluates the answer against the KB text (plain text is not checked).
+    messages = [{
+        "role": "user",
+        "content": [
+            {"guardContent": {"text": {"text": state["kb_answer"], "qualifiers": ["grounding_source"]}}},
+            {"guardContent": {"text": {"text": state["question"], "qualifiers": ["query"]}}},
+            {"text": user_text},
+        ],
+    }]
 
-    final_answer = "[Error generating response]"
     try:
-        # Attach guardrail — contextual grounding checks response is grounded in the
-        # kb_answer, which is embedded in the conversation messages above
-        llm_with_guardrail = llm.bind(
+        response = _converse(
+            modelId=settings.llm_model_id,
+            system=[{"text": GENERATOR_SYSTEM_PROMPT}],
+            messages=messages,
+            inferenceConfig={"maxTokens": 512, "temperature": 0},
             guardrailConfig={
                 "guardrailIdentifier": GUARDRAIL_ID,
                 "guardrailVersion": GUARDRAIL_VERSION,
                 "trace": "enabled",
-            }
+            },
         )
-        response = llm_with_guardrail.invoke(messages)
-        final_answer = response.content
-
-        # Detect if the guardrail blocked the output
-        if not final_answer or final_answer.strip() == "":
-            logger.warning("Final Generator: Guardrail blocked the response.")
-            final_answer = (
-                "I wasn't able to generate a reliable answer based on our knowledge base. "
-                "Please contact our support team directly for assistance."
-            )
-        else:
-            logger.info("Final Generator: Response generated (%s chars).", len(final_answer))
-    except Exception as exc:  # pragma: no cover - network/AWS path
+    except Exception as exc:
         logger.exception("LLM Error: %s", exc)
+        return {"final_answer": FALLBACK_ANSWER}
 
-    return {"final_answer": final_answer}
+    # Converse reports a guardrail intervention explicitly; its blocked-output text is
+    # not an answer, so never return it as one.
+    if response.get("stopReason") == "guardrail_intervened":
+        logger.warning("Final Generator: guardrail intervened; returning fallback.")
+        return {"final_answer": FALLBACK_ANSWER}
+
+    blocks = response.get("output", {}).get("message", {}).get("content", [])
+    text = "".join(block.get("text", "") for block in blocks).strip()
+    if not text:
+        logger.warning("Final Generator: empty model output; returning fallback.")
+        return {"final_answer": FALLBACK_ANSWER}
+
+    logger.info("Final Generator: Response generated (%s chars).", len(text))
+    return {"final_answer": text}
 
 
 # -----------------------

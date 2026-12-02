@@ -1,7 +1,8 @@
+import logging
 import time
 
 import boto3
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel
@@ -10,6 +11,8 @@ from app.config import _clear_empty_aws_profile_env, settings
 from app.main import app as graph_app
 
 _clear_empty_aws_profile_env()
+
+logger = logging.getLogger("app.api")
 
 api = FastAPI(
     title=settings.api_title,
@@ -64,8 +67,16 @@ _DOMAIN_SYSTEM = (
 )
 
 
+class DomainCheckError(Exception):
+    """Raised when the domain classifier fails or returns an unusable verdict."""
+
+
 def _is_in_domain(question: str) -> bool:
-    """Returns True if the question is about investing or the configured platform, False otherwise."""
+    """Returns True if the question is in scope, False if not.
+
+    Raises DomainCheckError when no usable verdict is available. The caller must
+    not treat that as in-scope: the gate fails closed.
+    """
     try:
         response = _bedrock.converse(
             modelId="us.amazon.nova-pro-v1:0",
@@ -74,11 +85,15 @@ def _is_in_domain(question: str) -> bool:
             inferenceConfig={"maxTokens": 5, "temperature": 0},
         )
         verdict = response["output"]["message"]["content"][0]["text"].strip().upper()
-        print(f"Domain check: '{question[:60]}' → {verdict}", flush=True)
-        return verdict.startswith("YES")
     except Exception as exc:
-        print(f"Domain check error: {exc}", flush=True)
+        raise DomainCheckError(f"classifier call failed: {exc}") from exc
+
+    logger.info("Domain check: '%s' -> %s", question[:60], verdict)
+    if verdict.startswith("YES"):
         return True
+    if verdict.startswith("NO"):
+        return False
+    raise DomainCheckError(f"unexpected classifier verdict: {verdict!r}")
 
 
 class AskRequest(BaseModel):
@@ -122,7 +137,13 @@ def ready():
 
 @api.post("/ask", response_model=AskResponse)
 def ask(req: AskRequest):
-    if not _is_in_domain(req.question):
+    try:
+        in_domain = _is_in_domain(req.question)
+    except DomainCheckError as exc:
+        logger.error("Domain gate unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail="Request could not be checked; please retry.")
+
+    if not in_domain:
         return AskResponse(answer=OFF_TOPIC_MSG, confidence=0.0, escalated=False)
 
     result = graph_app.invoke({"question": req.question})
