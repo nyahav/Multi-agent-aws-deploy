@@ -1,0 +1,9 @@
+# Never rewrite line endings in binary assets (a CRLF conversion corrupted PNG/GIF/MP4 files)
+*.png binary
+*.gif binary
+*.jpg binary
+*.jpeg binary
+*.mp4 binary
+*.wav binary
+*.mp3 binary
+*.docx binary
