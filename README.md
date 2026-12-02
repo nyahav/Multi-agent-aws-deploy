@@ -4,7 +4,7 @@
   <img src="video/out/highlight-feedback-loop.gif" alt="Self-improving loop: a low-confidence question is escalated to SageMaker A2I, the human answer is written back to the knowledge base, and the same question is then answered automatically" width="900" />
 </p>
 
-<p align="center"><strong><a href="https://github.com/user-attachments/assets/7704c157-7519-4056-8d67-584bd62e0a2a">▶ Full 58-second demo</a></strong> · <a href="video/README.md">How the video was built</a></p>
+<p align="center"><strong><a href="https://github.com/user-attachments/assets/7704c157-7519-4056-8d67-584bd62e0a2a">▶ Full 60-second demo</a></strong> · <a href="video/README.md">How the video was built</a></p>
 
 A customer-support service built with **FastAPI**, **LangGraph**, and **AWS managed AI services**. Each question is checked for domain relevance, grounded in a Bedrock knowledge base, scored for confidence, and either answered by an LLM under guardrails or escalated to a human reviewer through **SageMaker A2I**. Human answers are written back to the knowledge base, so the same question is answered automatically the next time.
 
