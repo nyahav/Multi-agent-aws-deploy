@@ -22,22 +22,27 @@ At minimum, fill in values used by the AWS services and Bedrock resources.
 ## 3. Install project dependencies
 
 ```bash
-python -m pip install -r requirements.txt
-python -m pip install pytest
+python -m pip install -r requirements-dev.txt
 ```
 
 ## 4. Run local validation checks
 
-The project includes local checks that do not require AWS connectivity:
+The offline suite uses fakes for Bedrock, Comprehend and A2I, so it needs no AWS access. It
+covers the routing policy, corrective retrieval, the pause and resume of human review, the
+ticket API and the evaluation metrics:
 
 ```bash
-python -m pytest tests/test_config.py tests/test_app_health.py -q
+python -m pytest tests -q
 ```
 
-Expected result:
+`tests/test_guardrails.py` and `tests/test_feedback_loop.py` also contain live AWS checks; they
+are skipped unless `RUN_LIVE_AWS=1` is set (and the AWS environment from `.env.example`).
 
-```text
-3 passed
+To measure retrieval quality against a deployed Knowledge Base (needs AWS), see
+[EVALUATION.md](EVALUATION.md):
+
+```bash
+python evaluation/run_eval.py --limit 20
 ```
 
 ## 5. Start the FastAPI app locally

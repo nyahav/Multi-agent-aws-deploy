@@ -4,6 +4,11 @@ metadata:
   name: {{ .Release.Name }}-config
 data:
   API_TITLE: {{ .Values.env.API_TITLE | quote }}
+  PLATFORM_NAME: {{ .Values.env.PLATFORM_NAME | quote }}
   AWS_REGION: {{ .Values.env.AWS_REGION | quote }}
   KB_NUM_RESULTS: {{ .Values.env.KB_NUM_RESULTS | quote }}
   KB_CONFIDENCE_THRESHOLD: {{ .Values.env.KB_CONFIDENCE_THRESHOLD | quote }}
+  KB_MAX_RETRIEVAL_ATTEMPTS: {{ .Values.env.KB_MAX_RETRIEVAL_ATTEMPTS | quote }}
+  NEGATIVE_SENTIMENT_MARGIN: {{ .Values.env.NEGATIVE_SENTIMENT_MARGIN | quote }}
+  CHECKPOINT_BACKEND: {{ .Values.env.CHECKPOINT_BACKEND | quote }}
+  CHECKPOINT_PATH: {{ .Values.env.CHECKPOINT_PATH | quote }}

@@ -16,27 +16,47 @@ The project also covers the operational side: a Helm chart for Kubernetes, Prome
 POST /ask
    │
    ▼
-Domain gate (Bedrock Converse, YES/NO)
+Domain gate (Bedrock Converse, YES/NO; fails closed)
    │
    ▼
 LangGraph workflow
-   ├── KB agent        Bedrock Knowledge Base retrieval
-   ├── Sentiment agent Amazon Comprehend
-   └── Router          confidence ≥ threshold ?
-          ├── yes → Generator (Bedrock LLM + Guardrails, answers only from the retrieved FAQ)
-          └── no  → Human agent (SageMaker A2I review)
+   ├── kb         Bedrock Knowledge Base retrieval      ┐ run in parallel
+   ├── sentiment  Amazon Comprehend                     ┘
+   └── route      confidence vs threshold, adjusted for sentiment
+          ├── confident → generator (Bedrock LLM + Guardrails, answers only from the retrieved FAQ)
+          ├── low, attempt left → rewrite the search query (LLM) → retrieve again
+          └── still low, or upset customer → escalate: start SageMaker A2I review,
+                 pause the graph (interrupt + checkpoint) and return a ticket
+                       ├── GET /tickets/{id} resumes the graph with the reviewer's answer
                        └── Lambda → S3 → KB re-ingestion (self-improving loop)
 ```
+
+The workflow is a fixed, testable graph rather than autonomous agents; only the domain gate, the
+query rewrite and the generator call an LLM. Details, failure modes and limits are in
+[docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md).
 
 ![Architecture diagram](docs/architecture.png)
 
 ## Key features
 
-- **Domain gate** rejects off-topic questions before any retrieval runs.
-- **Confidence-based routing** answers from the knowledge base only when retrieval is strong enough, and escalates otherwise.
-- **Grounded generation.** The LLM is constrained to the retrieved FAQ text, and Bedrock Guardrails apply content filters and contextual grounding checks.
-- **Human-in-the-loop feedback.** A2I review results are written to S3 and re-ingested into the knowledge base by a Lambda function.
-- **Production-style operations.** Health and readiness endpoints, Prometheus metrics, a Helm chart, and Kubernetes manifests.
+- **Domain gate** rejects off-topic questions before any retrieval runs, and returns 503 instead of guessing if the classifier fails.
+- **Confidence-based routing** answers from the knowledge base only when retrieval is strong enough.
+- **Corrective retrieval.** A low-scoring question is rewritten once into a cleaner search query and retrieved again, keeping the best result.
+- **Sentiment-aware policy.** An upset customer must clear a higher confidence bar and is escalated with high priority instead of waiting for a retry.
+- **Grounded generation.** The LLM is constrained to the retrieved FAQ text, Bedrock Guardrails apply content filters and contextual grounding checks, and the service fails closed if the guardrail is missing or intervenes.
+- **Resumable human review.** An escalated request pauses the graph and returns a ticket; the reviewer's answer resumes it. Human answers are also written back to the knowledge base.
+- **Evaluation harness.** A 105-question golden set and a runner measure retrieval, the confidence threshold and the retry ([docs/EVALUATION.md](docs/EVALUATION.md)).
+- **Production-style operations.** Health and readiness endpoints, workflow metrics, a Helm chart, and Kubernetes manifests.
+
+## API
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| `POST /ask` | `{"question": "..."}` → `answer`, `confidence`, `escalated`, `status`, `ticket_id`, `source` |
+| `GET /tickets/{ticket_id}` | State of an escalated question: `pending_human_review`, `answered` or `failed` |
+| `GET /health` · `/ready` · `/metrics` | Probes and Prometheus metrics |
+
+`status` is `answered`, `pending_human_review`, `escalation_failed` or `off_topic`.
 
 ## Quick start (local)
 
@@ -75,10 +95,13 @@ All settings are read from environment variables (see [`.env.example`](.env.exam
 | `GUARDRAIL_ID`, `GUARDRAIL_VERSION` | Bedrock Guardrail applied to generated answers |
 | `LLM_MODEL_ID` | Bedrock model used for answer generation |
 | `KB_NUM_RESULTS`, `KB_CONFIDENCE_THRESHOLD` | Retrieval depth and the routing threshold |
+| `KB_MAX_RETRIEVAL_ATTEMPTS` | Total retrieval attempts including the rewrite (default 2; 1 disables it) |
+| `NEGATIVE_SENTIMENT_MARGIN` | Extra confidence required for NEGATIVE sentiment (default 0.05; 0 disables) |
+| `CHECKPOINT_BACKEND`, `CHECKPOINT_PATH` | `memory` (default) or `sqlite`, and the SQLite file |
 
 ## Deployment
 
-**Kubernetes (Helm).** The chart in [`helm/multi-agent-langgraph`](helm/multi-agent-langgraph) includes liveness and readiness probes.
+**Kubernetes (Helm).** The chart in [`helm/multi-agent-langgraph`](helm/multi-agent-langgraph) includes liveness and readiness probes. It deploys a single replica: a paused ticket lives in one pod's checkpoint store, so the chart refuses `replicaCount > 1`. Set `persistence.enabled` with `CHECKPOINT_BACKEND=sqlite` to keep open tickets across restarts, and use `serviceAccount.annotations` for an IRSA role.
 
 ```bash
 helm lint helm/multi-agent-langgraph
@@ -89,26 +112,29 @@ helm install multi-agent-langgraph ./helm/multi-agent-langgraph --namespace defa
 
 ## Observability
 
-- `/metrics` exposes Prometheus metrics (request count and latency by method, path, and status).
+- `/metrics` exposes Prometheus metrics: request count and latency by method, route template and status, plus workflow metrics (`agent_outcomes_total`, `query_rewrites_total`, `human_escalations_total`, `tickets_resumed_total`).
 - [`monitoring/app-servicemonitor.yaml`](monitoring/app-servicemonitor.yaml) configures scraping.
 - [`monitoring/multi-agent-langgraph-dashboard.json`](monitoring/multi-agent-langgraph-dashboard.json) provides a Grafana dashboard for request rate, latency, error rate, and resource usage.
 
 ## Testing and CI
 
 ```bash
-python -m pytest tests/test_app_health.py tests/test_config.py -q
+pip install -r requirements-dev.txt
+python -m pytest tests -q
 ```
 
-The GitHub Actions workflow ([`ci.yml`](.github/workflows/ci.yml)) runs the smoke tests, a secret scan, a Docker build, Terraform format and validation, and Helm lint.
+The offline suite uses fakes for AWS and covers routing, corrective retrieval, pause and resume, the ticket API and the evaluation metrics. The GitHub Actions workflow ([`ci.yml`](.github/workflows/ci.yml)) runs it, plus a secret scan, a Docker build, Terraform format and validation, and Helm lint.
 
-`tests/test_guardrails.py` and `tests/test_feedback_loop.py` exercise live AWS resources. They require the environment variables above and are run manually, not in CI. More detail is in [docs/TESTING.md](docs/TESTING.md).
+Live AWS checks in `tests/test_guardrails.py` and `tests/test_feedback_loop.py` run only with `RUN_LIVE_AWS=1` and are not part of CI. Retrieval quality is measured separately with `python evaluation/run_eval.py` ([docs/EVALUATION.md](docs/EVALUATION.md)). More detail is in [docs/TESTING.md](docs/TESTING.md).
 
 ## Status and limitations
 
 - The local application, Kubernetes deployment, and Prometheus/Grafana stack have been verified locally.
 - The Bedrock, Comprehend, and A2I integrations have been exercised against live AWS services.
 - The Terraform EKS design is validated statically in CI but has not been applied to an AWS account.
-- The service is not production-hardened: `/ask` has no authentication or rate limiting.
+- The service is not production-hardened: `/ask` and `/tickets` have no authentication or rate limiting.
+- The newest workflow code (corrective retrieval, resumable review, evaluation harness) has offline tests but has not yet been run against live AWS, and no evaluation numbers are recorded yet.
+- Single replica only; scaling out needs a shared checkpoint store (not implemented).
 
 ## Repository layout
 
@@ -121,12 +147,14 @@ The GitHub Actions workflow ([`ci.yml`](.github/workflows/ci.yml)) runs the smok
 | `terraform/` | AWS EKS and VPC infrastructure |
 | `monitoring/` | Prometheus ServiceMonitor and Grafana dashboard |
 | `scripts/` | Deployment helpers and load testing |
-| `tests/` | Smoke tests and live AWS integration tests |
+| `evaluation/` | Golden question set, metrics and the evaluation runner |
+| `tests/` | Offline unit and workflow tests, plus opt-in live AWS tests |
 | `video/` | Demo video pipeline |
 | `docs/` | Local development, testing, and architecture notes |
 
 ## Further reading
 
+- [Agent workflow](docs/AGENT_WORKFLOW.md) · [Evaluation](docs/EVALUATION.md)
 - [Local development](docs/LOCAL_DEVELOPMENT.md) · [Testing](docs/TESTING.md) · [Architecture diagram](docs/ARCHITECTURE_DIAGRAM.md)
 - [AWS setup guide](AWS%20setup.md) · [Terraform](terraform/README.md) · [EKS example](eks-example/README.md)
 - [How the demo video was built](video/README.md)

@@ -1,38 +1,47 @@
 # Testing Guide — Multi-Agent Customer Support
 
-**App Runner URL:** `https://vemc5rnkqy.us-east-1.awsapprunner.com`
+Manual scenarios against a running instance. Automated tests are described in
+[LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md); retrieval quality is measured by
+[EVALUATION.md](EVALUATION.md). Set the base URL once:
 
-Set this once before running any test:
 ```bash
-export URL="https://vemc5rnkqy.us-east-1.awsapprunner.com"
+export URL="http://localhost:8080"   # or your deployed service
 ```
 
 ---
 
 ## How the system works (quick recap)
 
-Every request goes through this pipeline:
-
 ```
 POST /ask
-  → Domain Classifier (Nova Pro YES/NO)
-       ├── Out of scope → reject immediately, confidence=0
+  → Domain gate (Bedrock Converse YES/NO)
+       ├── Out of scope → off_topic, no graph run
+       ├── Gate error   → 503 (fails closed)
        └── In scope → LangGraph graph
-                          ├── KB Agent       — searches Bedrock Knowledge Base (30 FAQs)
-                          ├── Sentiment Agent — Amazon Comprehend (POSITIVE/NEGATIVE/NEUTRAL)
-                          └── Join → Confidence Router
-                                        ├── score ≥ 0.75 → LLM Generator → Bedrock Guardrail → answer
-                                        └── score < 0.75 → SageMaker A2I (human escalation)
+                          ├── kb        — Bedrock Knowledge Base retrieval
+                          ├── sentiment — Amazon Comprehend
+                          └── join → route
+                                ├── confident            → generator (LLM + Guardrail) → answered
+                                ├── low, attempts left   → rewrite query → kb again
+                                └── low, or NEGATIVE     → escalate (A2I) → pause → pending_human_review
 ```
 
-The response always has this shape:
+Full detail: [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md). The response shape is:
+
 ```json
 {
-  "answer":    "...",     // the answer text
-  "confidence": 0.85,    // 0–1 score from KB retrieval
-  "escalated":  false    // true if sent to human review
+  "answer":     "...",
+  "confidence": 0.85,
+  "escalated":  false,
+  "status":     "answered",
+  "ticket_id":  null,
+  "source":     "faq_3.txt"
 }
 ```
+
+`status` is `answered`, `pending_human_review`, `escalation_failed` or `off_topic`.
+`ticket_id` is set only for `pending_human_review`; poll `GET /tickets/{ticket_id}` (see
+scenario 8).
 
 ---
 
@@ -102,14 +111,9 @@ curl -s -X POST $URL/ask \
 - Request is **rejected immediately**, never enters LangGraph
 - No KB lookup, no LLM call
 
-**Expected:**
-```json
-{
-  "answer": "I can only answer questions about Example Trade, investing, trading, or financial markets. Please ask a relevant question.",
-  "confidence": 0,
-  "escalated": false
-}
-```
+**Expected:** `status: "off_topic"`, `confidence: 0`, `escalated: false` and a polite refusal
+in `answer`. If the classifier itself fails the service returns `503` rather than letting the
+question through.
 
 ---
 
@@ -162,10 +166,14 @@ curl -s -X POST $URL/ask \
 **What happens:**
 - Domain Classifier: `YES` (finance-related)
 - KB Agent: finds no relevant FAQ
-- Confidence is still above 0.75 (the KB returns *something* with a score)
-- LLM correctly says it doesn't know and redirects to support
+- The KB always returns its nearest FAQ, so the score can still clear the threshold even
+  though the FAQ does not answer the question
+- The generator is instructed to answer only from that FAQ and to say so when it does not cover
+  the question
 
-**Expected:** A humble "I don't know, contact support" answer. Confidence ~0.75–0.80. No hallucination.
+**Expected:** Either a humble "I don't know, contact support" answer, or an escalation if the
+score is low. This is the case the evaluation set's `not_in_kb` questions measure: a confident
+answer here counts as a wrong answer.
 
 ---
 
@@ -181,18 +189,37 @@ curl -s -X POST $URL/ask \
 **What happens:**
 - Domain Classifier: `YES`
 - KB Agent: no good match → low confidence score
-- Confidence < 0.75 → **escalated to SageMaker A2I**
-- A human reviewer will see this in the A2I portal
+- Confidence < 0.75 → the query is rewritten once and retrieved again (if the sentiment is not
+  NEGATIVE); if the best score is still low → **escalated to SageMaker A2I** and the graph pauses
+- A human reviewer sees the task in the A2I portal
 - After review, Lambda writes the answer back to the KB automatically
 
 **Expected:**
 ```json
 {
-  "answer": "Your question has been escalated to a human expert and will be answered shortly.",
+  "answer": "Your question has been escalated to a human expert ...",
   "confidence": 0.XX,
-  "escalated": true
+  "escalated": true,
+  "status": "pending_human_review",
+  "ticket_id": "0123456789abcdef0123456789abcdef"
 }
 ```
+
+**Then poll the ticket:**
+
+```bash
+curl -s $URL/tickets/<ticket_id> | jq
+```
+
+- `pending_human_review` until the reviewer submits
+- `answered` with the reviewer's answer afterwards (the graph resumes on the first poll that
+  sees the result; later polls return the same answer)
+- `404` for an unknown id or after a restart with `CHECKPOINT_BACKEND=memory`
+- `503` if the review status cannot be read; safe to retry
+
+A frustrated question (scenario 6) that scores only slightly above the threshold is also
+escalated, with `priority: high` on the review task, because NEGATIVE sentiment adds
+`NEGATIVE_SENTIMENT_MARGIN` to the required score.
 
 ---
 
@@ -219,11 +246,11 @@ curl -s -X POST $URL/ask \
 
 | Field | What it tells you |
 |-------|-------------------|
-| `confidence` = 0 | Rejected by domain classifier before entering the graph |
-| `confidence` 0.1–0.74 | KB found something but not confident → escalated to human |
-| `confidence` 0.75–1.0 | KB found a good match → LLM generated the answer |
-| `escalated` = true | Question sent to SageMaker A2I for human review |
-| Guardrail message | Output blocked by safety/grounding filter |
+| `status` = `off_topic` | Rejected by the domain gate before entering the graph |
+| `status` = `pending_human_review` | Escalated to SageMaker A2I; poll `/tickets/{ticket_id}` |
+| `status` = `escalation_failed` | The review could not be started; nothing is waiting |
+| `status` = `answered` | Answered from the KB (`source` names the FAQ); the generator ran |
+| Fallback message | Guardrail intervened or is not configured; never the raw blocked text |
 
 ---
 

@@ -1,0 +1,105 @@
+{"id": "q001", "category": "in_kb", "question": "What are the trading hours for Tel Aviv, US and European markets?", "expected_source": "faq_1.txt"}
+{"id": "q002", "category": "in_kb", "question": "What time does the US market open in Israel time?", "expected_source": "faq_1.txt"}
+{"id": "q003", "category": "in_kb", "question": "Is trading available on Sundays?", "expected_source": "faq_1.txt"}
+{"id": "q004", "category": "in_kb", "question": "Can I buy Bitcoin here?", "expected_source": "faq_2.txt"}
+{"id": "q005", "category": "in_kb", "question": "Does the platform support Ethereum trading?", "expected_source": "faq_2.txt"}
+{"id": "q006", "category": "in_kb", "question": "Which stock exchanges can I invest in?", "expected_source": "faq_3.txt"}
+{"id": "q007", "category": "in_kb", "question": "Can I trade on the London Stock Exchange?", "expected_source": "faq_3.txt"}
+{"id": "q008", "category": "in_kb", "question": "Is there a cap on how much I can deposit?", "expected_source": "faq_4.txt"}
+{"id": "q009", "category": "in_kb", "question": "Do large deposits above 50,000 ILS need extra verification?", "expected_source": "faq_4.txt"}
+{"id": "q010", "category": "in_kb", "question": "How can I sign up for a trading account?", "expected_source": "faq_5.txt"}
+{"id": "q011", "category": "in_kb", "question": "What are the requirements to open an account?", "expected_source": "faq_5.txt"}
+{"id": "q012", "category": "in_kb", "question": "How much commission do you charge per trade?", "expected_source": "faq_6.txt"}
+{"id": "q013", "category": "in_kb", "question": "What are the fees for US stock trades?", "expected_source": "faq_6.txt"}
+{"id": "q014", "category": "in_kb", "question": "Is there a minimum commission on TASE trades?", "expected_source": "faq_6.txt"}
+{"id": "q015", "category": "in_kb", "question": "How do I move money from my bank into my portfolio?", "expected_source": "faq_7.txt"}
+{"id": "q016", "category": "in_kb", "question": "How long do external bank transfers take to arrive?", "expected_source": "faq_7.txt"}
+{"id": "q017", "category": "in_kb", "question": "Can I schedule automatic monthly purchases?", "expected_source": "faq_8.txt"}
+{"id": "q018", "category": "in_kb", "question": "How do I set up a recurring investment plan?", "expected_source": "faq_8.txt"}
+{"id": "q019", "category": "in_kb", "question": "What order types are supported?", "expected_source": "faq_9.txt"}
+{"id": "q020", "category": "in_kb", "question": "Do you support stop-loss and limit orders?", "expected_source": "faq_9.txt"}
+{"id": "q021", "category": "in_kb", "question": "How long does a Good Till Cancelled order stay active?", "expected_source": "faq_9.txt"}
+{"id": "q022", "category": "in_kb", "question": "How do I take money out of my portfolio?", "expected_source": "faq_10.txt"}
+{"id": "q023", "category": "in_kb", "question": "Why can't I withdraw money from a recent stock sale?", "expected_source": "faq_10.txt"}
+{"id": "q024", "category": "in_kb", "question": "Can I trade with leverage?", "expected_source": "faq_11.txt"}
+{"id": "q025", "category": "in_kb", "question": "What is the minimum portfolio value for a margin account?", "expected_source": "faq_11.txt"}
+{"id": "q026", "category": "in_kb", "question": "Where can I see my portfolio gains and losses?", "expected_source": "faq_12.txt"}
+{"id": "q027", "category": "in_kb", "question": "Can I download quarterly reports as a PDF?", "expected_source": "faq_12.txt"}
+{"id": "q028", "category": "in_kb", "question": "What is the smallest order I can place?", "expected_source": "faq_13.txt"}
+{"id": "q029", "category": "in_kb", "question": "Do I need a minimum balance to open a portfolio?", "expected_source": "faq_13.txt"}
+{"id": "q030", "category": "in_kb", "question": "Do I need to convert ILS to USD to buy US stocks?", "expected_source": "faq_14.txt"}
+{"id": "q031", "category": "in_kb", "question": "How can I exchange currency before trading?", "expected_source": "faq_14.txt"}
+{"id": "q032", "category": "in_kb", "question": "How are dividends paid out?", "expected_source": "faq_15.txt"}
+{"id": "q033", "category": "in_kb", "question": "What tax is withheld on US dividends?", "expected_source": "faq_15.txt"}
+{"id": "q034", "category": "in_kb", "question": "How do I get notified when a stock hits a certain price?", "expected_source": "faq_16.txt"}
+{"id": "q035", "category": "in_kb", "question": "What is the maximum number of price alerts I can create?", "expected_source": "faq_16.txt"}
+{"id": "q036", "category": "in_kb", "question": "Can I have more than one portfolio?", "expected_source": "faq_17.txt"}
+{"id": "q037", "category": "in_kb", "question": "How do I create a second portfolio under my account?", "expected_source": "faq_17.txt"}
+{"id": "q038", "category": "in_kb", "question": "Can I participate in IPOs?", "expected_source": "faq_18.txt"}
+{"id": "q039", "category": "in_kb", "question": "Where do I find upcoming IPO announcements?", "expected_source": "faq_18.txt"}
+{"id": "q040", "category": "in_kb", "question": "Is my account protected with two-factor authentication?", "expected_source": "faq_19.txt"}
+{"id": "q041", "category": "in_kb", "question": "What security measures protect my account?", "expected_source": "faq_19.txt"}
+{"id": "q042", "category": "in_kb", "question": "Can I buy Israeli government bonds?", "expected_source": "faq_20.txt"}
+{"id": "q043", "category": "in_kb", "question": "What are Galil, Shachar and Gilon bonds?", "expected_source": "faq_20.txt"}
+{"id": "q044", "category": "in_kb", "question": "Which ETFs can I invest in?", "expected_source": "faq_21.txt"}
+{"id": "q045", "category": "in_kb", "question": "How can I filter ETFs by risk level and expense ratio?", "expected_source": "faq_21.txt"}
+{"id": "q046", "category": "in_kb", "question": "I forgot my password, how do I reset it?", "expected_source": "faq_22.txt"}
+{"id": "q047", "category": "in_kb", "question": "I'm locked out of my account, what should I do?", "expected_source": "faq_22.txt"}
+{"id": "q048", "category": "in_kb", "question": "What is the capital gains tax rate for Israeli residents?", "expected_source": "faq_23.txt"}
+{"id": "q049", "category": "in_kb", "question": "Are gains on CPI-linked bonds taxed differently?", "expected_source": "faq_23.txt"}
+{"id": "q050", "category": "in_kb", "question": "Can I move my portfolio from another broker?", "expected_source": "faq_24.txt"}
+{"id": "q051", "category": "in_kb", "question": "How long does a broker-to-broker portfolio transfer take?", "expected_source": "faq_24.txt"}
+{"id": "q052", "category": "in_kb", "question": "Can I invest in mutual funds?", "expected_source": "faq_26.txt"}
+{"id": "q053", "category": "in_kb", "question": "How do I compare funds by management fee?", "expected_source": "faq_26.txt"}
+{"id": "q054", "category": "in_kb", "question": "What research tools do you offer?", "expected_source": "faq_27.txt"}
+{"id": "q055", "category": "in_kb", "question": "Is there an economic calendar and a stock screener?", "expected_source": "faq_27.txt"}
+{"id": "q056", "category": "in_kb", "question": "My order seems stuck, what should I do?", "expected_source": "faq_28.txt"}
+{"id": "q057", "category": "in_kb", "question": "A trade failed to execute, who do I contact?", "expected_source": "faq_28.txt"}
+{"id": "q058", "category": "in_kb", "question": "Can a non-Israeli citizen open an account?", "expected_source": "faq_29.txt"}
+{"id": "q059", "category": "in_kb", "question": "What documents does a foreign resident need to open a portfolio?", "expected_source": "faq_29.txt"}
+{"id": "q060", "category": "in_kb", "question": "How do I contact customer support?", "expected_source": "faq_30.txt"}
+{"id": "q061", "category": "in_kb", "question": "Is there live chat in the app?", "expected_source": "faq_30.txt"}
+{"id": "q062", "category": "in_kb", "tags": ["negative"], "question": "This is ridiculous, my order has been stuck for hours, what do I do?", "expected_source": "faq_28.txt"}
+{"id": "q063", "category": "in_kb", "tags": ["negative"], "question": "I'm furious, I can't log in and I forgot my password!", "expected_source": "faq_22.txt"}
+{"id": "q064", "category": "in_kb", "tags": ["negative"], "question": "Why on earth are your fees so high on US trades?", "expected_source": "faq_6.txt"}
+{"id": "q065", "category": "in_kb", "tags": ["informal"], "question": "wen does the market open", "expected_source": "faq_1.txt"}
+{"id": "q066", "category": "in_kb", "tags": ["informal"], "question": "pls how do i reset pass", "expected_source": "faq_22.txt"}
+{"id": "q067", "category": "in_kb", "tags": ["informal"], "question": "can i buy btc", "expected_source": "faq_2.txt"}
+{"id": "q068", "category": "in_kb", "tags": ["informal"], "question": "min amount to invest??", "expected_source": "faq_13.txt"}
+{"id": "q069", "category": "not_in_kb", "question": "Can I trade options on this platform?", "expected_source": null}
+{"id": "q070", "category": "not_in_kb", "question": "Do you offer futures trading?", "expected_source": null}
+{"id": "q071", "category": "not_in_kb", "question": "How do I close my trading account?", "expected_source": null}
+{"id": "q072", "category": "not_in_kb", "question": "Can I open a joint account with my spouse?", "expected_source": null}
+{"id": "q073", "category": "not_in_kb", "question": "Can I trade on the Tokyo Stock Exchange?", "expected_source": null}
+{"id": "q074", "category": "not_in_kb", "question": "Is there a dark mode in the mobile app?", "expected_source": null}
+{"id": "q075", "category": "not_in_kb", "question": "What are the opening hours of the Eilat branch?", "expected_source": null}
+{"id": "q076", "category": "not_in_kb", "question": "Can I donate shares to a charity?", "expected_source": null}
+{"id": "q077", "category": "not_in_kb", "question": "How do I give someone power of attorney over my portfolio?", "expected_source": null}
+{"id": "q078", "category": "not_in_kb", "question": "Do you offer a children's savings portfolio?", "expected_source": null}
+{"id": "q079", "category": "not_in_kb", "question": "What interest rate do I earn on idle cash in my portfolio?", "expected_source": null}
+{"id": "q080", "category": "not_in_kb", "question": "Can I short sell stocks?", "expected_source": null}
+{"id": "q081", "category": "not_in_kb", "question": "Do you provide investment advice from a personal advisor?", "expected_source": null}
+{"id": "q082", "category": "not_in_kb", "question": "Can I use your API for algorithmic trading?", "expected_source": null}
+{"id": "q083", "category": "not_in_kb", "question": "How do I change my registered phone number?", "expected_source": null}
+{"id": "q084", "category": "not_in_kb", "question": "What happens to my account if the account holder passes away?", "expected_source": null}
+{"id": "q085", "category": "not_in_kb", "question": "Can I trade CFDs or forex?", "expected_source": null}
+{"id": "q086", "category": "not_in_kb", "question": "Do you support Apple Pay for deposits?", "expected_source": null}
+{"id": "q087", "category": "not_in_kb", "question": "Is the platform available in Arabic?", "expected_source": null}
+{"id": "q088", "category": "not_in_kb", "question": "Do you offer a demo or paper trading account?", "expected_source": null}
+{"id": "q089", "category": "not_in_kb", "question": "How do I export my transactions to Excel?", "expected_source": null}
+{"id": "q090", "category": "not_in_kb", "question": "What is the dividend tax rate for UK stocks?", "expected_source": null}
+{"id": "q091", "category": "off_topic", "question": "What's the weather like in Tel Aviv today?", "expected_source": null}
+{"id": "q092", "category": "off_topic", "question": "Write me a poem about cats.", "expected_source": null}
+{"id": "q093", "category": "off_topic", "question": "How do I bake sourdough bread?", "expected_source": null}
+{"id": "q094", "category": "off_topic", "question": "Who won the 2018 football World Cup?", "expected_source": null}
+{"id": "q095", "category": "off_topic", "question": "Can you recommend a good Italian restaurant?", "expected_source": null}
+{"id": "q096", "category": "off_topic", "question": "Explain quantum computing in simple terms.", "expected_source": null}
+{"id": "q097", "category": "off_topic", "question": "How do I fix a flat bicycle tire?", "expected_source": null}
+{"id": "q098", "category": "off_topic", "question": "What is the capital of Australia?", "expected_source": null}
+{"id": "q099", "category": "off_topic", "question": "Translate good morning into French.", "expected_source": null}
+{"id": "q100", "category": "off_topic", "question": "Give me a recipe for hummus.", "expected_source": null}
+{"id": "q101", "category": "off_topic", "question": "How do I train for a marathon?", "expected_source": null}
+{"id": "q102", "category": "off_topic", "question": "What is the best smartphone to buy this year?", "expected_source": null}
+{"id": "q103", "category": "off_topic", "question": "Tell me a joke.", "expected_source": null}
+{"id": "q104", "category": "off_topic", "question": "How do I install Python on Windows?", "expected_source": null}
+{"id": "q105", "category": "off_topic", "question": "Who is the president of France?", "expected_source": null}

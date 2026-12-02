@@ -47,6 +47,10 @@ class Settings:
     kb_num_results: int
     kb_confidence_threshold: float
     platform_name: str
+    kb_max_retrieval_attempts: int
+    negative_sentiment_margin: float
+    checkpoint_backend: str
+    checkpoint_path: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -66,6 +70,10 @@ class Settings:
             kb_num_results=_get_int("KB_NUM_RESULTS", 5),
             kb_confidence_threshold=_get_float("KB_CONFIDENCE_THRESHOLD", 0.75),
             platform_name=os.getenv("PLATFORM_NAME", "Example Trade"),
+            kb_max_retrieval_attempts=max(1, _get_int("KB_MAX_RETRIEVAL_ATTEMPTS", 2)),
+            negative_sentiment_margin=_get_float("NEGATIVE_SENTIMENT_MARGIN", 0.05),
+            checkpoint_backend=os.getenv("CHECKPOINT_BACKEND", "memory").strip().lower(),
+            checkpoint_path=os.getenv("CHECKPOINT_PATH", "checkpoints.sqlite"),
         )
 
     def __init__(self, **kwargs):
@@ -85,6 +93,13 @@ class Settings:
         object.__setattr__(self, "kb_num_results", kwargs.get("kb_num_results") or _get_int("KB_NUM_RESULTS", 5))
         object.__setattr__(self, "kb_confidence_threshold", kwargs.get("kb_confidence_threshold") or _get_float("KB_CONFIDENCE_THRESHOLD", 0.75))
         object.__setattr__(self, "platform_name", kwargs.get("platform_name") or os.getenv("PLATFORM_NAME", "Example Trade"))
+        # The values below may legitimately be 0, so test for presence instead of truthiness.
+        attempts = kwargs["kb_max_retrieval_attempts"] if "kb_max_retrieval_attempts" in kwargs else _get_int("KB_MAX_RETRIEVAL_ATTEMPTS", 2)
+        object.__setattr__(self, "kb_max_retrieval_attempts", max(1, attempts))
+        margin = kwargs["negative_sentiment_margin"] if "negative_sentiment_margin" in kwargs else _get_float("NEGATIVE_SENTIMENT_MARGIN", 0.05)
+        object.__setattr__(self, "negative_sentiment_margin", margin)
+        object.__setattr__(self, "checkpoint_backend", (kwargs.get("checkpoint_backend") or os.getenv("CHECKPOINT_BACKEND", "memory")).strip().lower())
+        object.__setattr__(self, "checkpoint_path", kwargs.get("checkpoint_path") or os.getenv("CHECKPOINT_PATH", "checkpoints.sqlite"))
 
 
 settings = Settings.from_env()

@@ -9,6 +9,8 @@ These tests replace the Bedrock classifier and the LangGraph workflow, so they
 run offline.
 """
 
+from types import SimpleNamespace
+
 from fastapi.testclient import TestClient
 
 from app import api as api_module
@@ -33,12 +35,17 @@ class FakeClassifier:
 
 
 class FakeGraph:
+    """Minimal stand-in for the compiled graph: records invocations, returns a fixed state."""
+
     def __init__(self):
         self.calls = []
 
-    def invoke(self, state):
+    def invoke(self, state, config=None):
         self.calls.append(state)
-        return {"final_answer": "graph answer", "confidence": 0.9}
+
+    def get_state(self, config):
+        values = {"final_answer": "graph answer", "confidence": 0.9, "outcome": "answered"}
+        return SimpleNamespace(values=values, next=())
 
 
 def _post(question="How do I reset my password?"):
@@ -53,7 +60,12 @@ def test_off_topic_verdict_is_refused_and_graph_is_not_run(monkeypatch):
     response = _post("Who won the football match?")
 
     assert response.status_code == 200
-    assert response.json() == {"answer": OFF_TOPIC_MSG, "confidence": 0.0, "escalated": False}
+    body = response.json()
+    assert body["answer"] == OFF_TOPIC_MSG
+    assert body["confidence"] == 0.0
+    assert body["escalated"] is False
+    assert body["status"] == "off_topic"
+    assert body["ticket_id"] is None
     assert graph.calls == []
 
 
@@ -67,6 +79,7 @@ def test_in_domain_verdict_runs_the_graph(monkeypatch):
     assert response.status_code == 200
     assert response.json()["answer"] == "graph answer"
     assert len(graph.calls) == 1
+    assert graph.calls[0]["question"] == "How do I reset my password?"
 
 
 def test_classifier_error_fails_closed_with_503(monkeypatch):
@@ -95,3 +108,14 @@ def test_verdict_is_parsed_case_and_punctuation_insensitively(monkeypatch):
     monkeypatch.setattr(api_module, "_bedrock", FakeClassifier(verdict=" yes. "))
     monkeypatch.setattr(api_module, "graph_app", FakeGraph())
     assert _post().status_code == 200
+
+
+def test_blank_and_oversized_questions_are_rejected_before_the_classifier(monkeypatch):
+    classifier = FakeClassifier(verdict="YES")
+    monkeypatch.setattr(api_module, "_bedrock", classifier)
+    monkeypatch.setattr(api_module, "graph_app", FakeGraph())
+
+    assert _post("   ").status_code == 422  # whitespace only
+    assert _post("").status_code == 422
+    assert _post("x" * 1001).status_code == 422
+    assert classifier.calls == 0

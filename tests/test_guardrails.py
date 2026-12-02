@@ -153,10 +153,12 @@ def test_grounded_answer_is_returned_and_request_is_tagged_for_grounding(guardra
 # Offline: confidence routing
 # --------------------------------------------------------------------------
 
-def test_router_sends_high_confidence_to_generator_and_low_to_human():
+def test_router_sends_high_confidence_to_generator_and_exhausted_low_to_human():
     threshold = main.KB_CONFIDENCE_THRESHOLD
-    assert main.confidence_router({"confidence": threshold}) == "generator"
-    assert main.confidence_router({"confidence": threshold - 0.01}) == "human"
+    exhausted = main.KB_MAX_RETRIEVAL_ATTEMPTS
+    base = {"sentiment": "NEUTRAL", "retrieval_attempts": exhausted}
+    assert main.route_after_retrieval({**base, "confidence": threshold}) == "generator"
+    assert main.route_after_retrieval({**base, "confidence": threshold - 0.01}) == "human"
 
 
 # --------------------------------------------------------------------------
@@ -175,16 +177,28 @@ def test_live_guardrail_is_ready():
     assert resp["status"] in ("READY", "ACTIVE")
 
 
+def _run_live(question):
+    """Run the real workflow once on a fresh thread and return its state values."""
+    import uuid
+
+    ticket_id = uuid.uuid4().hex
+    config = {"configurable": {"thread_id": ticket_id}}
+    main.app.invoke({"question": question, "ticket_id": ticket_id}, config)
+    return main.app.get_state(config).values
+
+
 @LIVE
 def test_live_high_confidence_question_is_answered():
-    result = main.app.invoke({"question": "How do I reset my password?"})
-    assert result["confidence"] >= main.KB_CONFIDENCE_THRESHOLD
-    assert result["final_answer"] not in ("", FALLBACK_ANSWER, NO_KB_ANSWER)
-    assert "password" in result["final_answer"].lower()
+    values = _run_live("How do I reset my password?")
+    assert values["outcome"] == "answered"
+    assert values["confidence"] >= main.KB_CONFIDENCE_THRESHOLD
+    assert values["final_answer"] not in ("", FALLBACK_ANSWER, NO_KB_ANSWER)
+    assert "password" in values["final_answer"].lower()
 
 
 @LIVE
 def test_live_out_of_knowledge_question_is_escalated():
-    result = main.app.invoke({"question": "What is the population of Mars?"})
-    assert result["confidence"] < main.KB_CONFIDENCE_THRESHOLD
-    assert "escalated" in result["final_answer"].lower()
+    values = _run_live("What is the population of Mars?")
+    assert values["outcome"] == "escalated"
+    assert values["confidence"] < main.KB_CONFIDENCE_THRESHOLD
+    assert "escalated" in values["final_answer"].lower()

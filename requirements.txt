@@ -1,8 +1,6 @@
 boto3
 langgraph
-langchain>=0.3
-langchain-aws
-langchain-core
+langgraph-checkpoint-sqlite
 fastapi
 uvicorn[standard]
 prometheus-client

@@ -43,3 +43,7 @@ pratical-plan-to-excute.md
 # IDE
 .vscode/
 .idea/
+
+# Local state and generated reports
+*.sqlite
+evaluation/results/
