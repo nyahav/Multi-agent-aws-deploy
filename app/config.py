@@ -46,6 +46,7 @@ class Settings:
     llm_model_id: str
     kb_num_results: int
     kb_confidence_threshold: float
+    platform_name: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -59,11 +60,12 @@ class Settings:
             data_bucket=os.getenv("DATA_BUCKET", ""),
             feedback_bucket=os.getenv("FEEDBACK_BUCKET", ""),
             flow_arn=os.getenv("FLOW_ARN", ""),
-            guardrail_id=os.getenv("GUARDRAIL_ID", "PLACEHOLDER_GUARDRAIL_ID"),
-            guardrail_version=os.getenv("GUARDRAIL_VERSION", "4"),
+            guardrail_id=os.getenv("GUARDRAIL_ID", ""),
+            guardrail_version=os.getenv("GUARDRAIL_VERSION", ""),
             llm_model_id=os.getenv("LLM_MODEL_ID", "us.amazon.nova-pro-v1:0"),
             kb_num_results=_get_int("KB_NUM_RESULTS", 5),
             kb_confidence_threshold=_get_float("KB_CONFIDENCE_THRESHOLD", 0.75),
+            platform_name=os.getenv("PLATFORM_NAME", "Example Trade"),
         )
 
     def __init__(self, **kwargs):
@@ -77,11 +79,12 @@ class Settings:
         object.__setattr__(self, "data_bucket", kwargs.get("data_bucket") or os.getenv("DATA_BUCKET", ""))
         object.__setattr__(self, "feedback_bucket", kwargs.get("feedback_bucket") or os.getenv("FEEDBACK_BUCKET", ""))
         object.__setattr__(self, "flow_arn", kwargs.get("flow_arn") or os.getenv("FLOW_ARN", ""))
-        object.__setattr__(self, "guardrail_id", kwargs.get("guardrail_id") or os.getenv("GUARDRAIL_ID", "PLACEHOLDER_GUARDRAIL_ID"))
-        object.__setattr__(self, "guardrail_version", kwargs.get("guardrail_version") or os.getenv("GUARDRAIL_VERSION", "4"))
+        object.__setattr__(self, "guardrail_id", kwargs.get("guardrail_id") or os.getenv("GUARDRAIL_ID", ""))
+        object.__setattr__(self, "guardrail_version", kwargs.get("guardrail_version") or os.getenv("GUARDRAIL_VERSION", ""))
         object.__setattr__(self, "llm_model_id", kwargs.get("llm_model_id") or os.getenv("LLM_MODEL_ID", "us.amazon.nova-pro-v1:0"))
         object.__setattr__(self, "kb_num_results", kwargs.get("kb_num_results") or _get_int("KB_NUM_RESULTS", 5))
         object.__setattr__(self, "kb_confidence_threshold", kwargs.get("kb_confidence_threshold") or _get_float("KB_CONFIDENCE_THRESHOLD", 0.75))
+        object.__setattr__(self, "platform_name", kwargs.get("platform_name") or os.getenv("PLATFORM_NAME", "Example Trade"))
 
 
 settings = Settings.from_env()

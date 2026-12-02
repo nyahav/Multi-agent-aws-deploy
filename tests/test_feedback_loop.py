@@ -20,13 +20,27 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import json, time, boto3
 
-# ---------- config (mirrors main.py, without hardcoded personal credentials) ----------
-REGION        = os.getenv("AWS_REGION", "eu-west-1")
-AWS_PROFILE   = os.getenv("AWS_PROFILE")
-FEEDBACK_BUCKET = os.getenv("FEEDBACK_BUCKET", "feedback-bucket-placeholder")
-DATA_BUCKET     = os.getenv("DATA_BUCKET", "data-bucket-placeholder")
-KB_ID           = os.getenv("KNOWLEDGE_BASE_ID", "PLACEHOLDER_KB_ID")
-DS_ID           = os.getenv("DATA_SOURCE_ID", "PLACEHOLDER_DS_ID")
+# ---------- config: read from environment only (see .env.example) ----------
+REGION          = os.getenv("AWS_REGION", "eu-west-1")
+AWS_PROFILE     = os.getenv("AWS_PROFILE")
+FEEDBACK_BUCKET = os.getenv("FEEDBACK_BUCKET", "")
+DATA_BUCKET     = os.getenv("DATA_BUCKET", "")
+KB_ID           = os.getenv("KNOWLEDGE_BASE_ID", "")
+DS_ID           = os.getenv("DATA_SOURCE_ID", "")
+FLOW_ARN        = os.getenv("FLOW_ARN", "")
+
+def _check_required_env():
+    required = {
+        "FEEDBACK_BUCKET": FEEDBACK_BUCKET,
+        "DATA_BUCKET": DATA_BUCKET,
+        "KNOWLEDGE_BASE_ID": KB_ID,
+        "DATA_SOURCE_ID": DS_ID,
+        "FLOW_ARN": FLOW_ARN,
+    }
+    missing = [name for name, value in required.items() if not value]
+    if missing:
+        sys.exit(f"Missing required environment variables: {', '.join(missing)}. "
+                 "Set them in your .env file (see .env.example).")
 
 # Mock Q&A to inject
 MOCK_QUESTION = "Can I get a refund for a cancelled subscription?"
@@ -116,7 +130,7 @@ def step1_upload_mock_output():
     print("\n=== STEP 1: Upload mock A2I output to feedback bucket ===")
     loop_name = f"loop-test-{int(time.time())}"
     mock_output = {
-        "flowDefinitionArn": f"arn:aws:sagemaker:{REGION}:123456789012:flow-definition/escalation-review-workflow",
+        "flowDefinitionArn": FLOW_ARN,
         "humanLoopName": loop_name,
         "humanAnswers": [
             {
@@ -188,6 +202,7 @@ def step5_verify_kb(question):
 # ---------- main ----------
 
 if __name__ == "__main__":
+    _check_required_env()
     print("=" * 60)
     print("  Feedback Loop End-to-End Test")
     print("=" * 60)

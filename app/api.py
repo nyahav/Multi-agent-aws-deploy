@@ -51,21 +51,21 @@ _session = boto3.Session(**session_kwargs)
 _bedrock = _session.client("bedrock-runtime")
 
 OFF_TOPIC_MSG = (
-    "I can only answer questions about Example Trade, investing, trading, or financial markets. "
-    "Please ask a relevant question."
+    f"I can only answer questions about {settings.platform_name}, investing, trading, "
+    "or financial markets. Please ask a relevant question."
 )
 
 _DOMAIN_SYSTEM = (
-    "You are a domain classifier for a financial trading platform called Example Trade. "
+    f"You are a domain classifier for a financial trading platform called {settings.platform_name}. "
     "Decide if the user question is related to: investing, trading, financial markets, "
-    "stock exchanges, Example Trade platform features, portfolio management, trading accounts, "
+    f"stock exchanges, {settings.platform_name} platform features, portfolio management, trading accounts, "
     "fees, or banking investment services. "
     "Reply with exactly one word: YES if related, NO if not."
 )
 
 
 def _is_in_domain(question: str) -> bool:
-    """Returns True if the question is about investing/Example Trade, False otherwise."""
+    """Returns True if the question is about investing or the configured platform, False otherwise."""
     try:
         response = _bedrock.converse(
             modelId="us.amazon.nova-pro-v1:0",
