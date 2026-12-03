@@ -8,8 +8,6 @@
 
 A customer-support service built with **FastAPI**, **LangGraph**, and **AWS managed AI services**. Each question is checked for domain relevance, grounded in a Bedrock knowledge base, scored for confidence, and either answered by an LLM under guardrails or escalated to a human reviewer through **Amazon SageMaker A2I** (or an S3-backed review endpoint). Human answers are written back to the knowledge base, so the same question is answered automatically the next time.
 
-> **Note on human review.** The demo above shows Amazon SageMaker A2I as the reviewer, and the A2I integration was built and tested end to end against live AWS. A2I has since moved to maintenance mode and no longer accepts new AWS customers, so a new account cannot create flow definitions. For that reason the service now defaults to an S3-backed review: the pending question is stored in the feedback bucket and a reviewer answers through `POST /tickets/{id}/answer`. The rest of the flow is unchanged. The original A2I path is still in the code behind `REVIEW_BACKEND=a2i` for accounts that already have A2I.
-
 The project also covers the operational side: a Helm chart for Kubernetes, Prometheus metrics with a Grafana dashboard, a Terraform EKS environment (applied and tested once on AWS), and CI quality gates.
 
 ## Architecture
@@ -160,6 +158,8 @@ Live AWS checks in `tests/test_guardrails.py` and `tests/test_feedback_loop.py` 
 | `tests/` | Offline unit and workflow tests, plus opt-in live AWS tests |
 | `video/` | Demo video pipeline |
 | `docs/` | Local development, testing, and architecture notes |
+
+> **Note on human review.** The demo above shows Amazon SageMaker A2I as the reviewer, and the A2I integration was built and tested end to end against live AWS. A2I has since moved to maintenance mode and no longer accepts new AWS customers, so a new account cannot create flow definitions. For that reason the service now defaults to an S3-backed review: the pending question is stored in the feedback bucket and a reviewer answers through `POST /tickets/{id}/answer`. The rest of the flow is unchanged. The original A2I path is still in the code behind `REVIEW_BACKEND=a2i` for accounts that already have A2I.
 
 ## Further reading
 
