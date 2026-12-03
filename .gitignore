@@ -47,3 +47,6 @@ pratical-plan-to-excute.md
 # Local state and generated reports
 *.sqlite
 evaluation/results/
+
+# Terraform local overrides (e.g. a local-state test)
+*_override.tf

@@ -42,15 +42,21 @@ module "eks" {
 
   enable_irsa = true
 
+  # Without this the identity that creates the cluster has no Kubernetes permissions,
+  # and kubectl and helm are refused.
+  enable_cluster_creator_admin_permissions = true
+
   cluster_endpoint_public_access = true
 
   eks_managed_node_groups = {
     main = {
       name           = "main-node-group"
       instance_types = [var.node_instance_type]
-      min_size       = var.min_capacity
-      max_size       = var.max_capacity
-      desired_size   = var.desired_capacity
+      # Amazon Linux 2 AMIs are not published for current Kubernetes versions.
+      ami_type     = "AL2023_x86_64_STANDARD"
+      min_size     = var.min_capacity
+      max_size     = var.max_capacity
+      desired_size = var.desired_capacity
 
       labels = {
         role = "general"

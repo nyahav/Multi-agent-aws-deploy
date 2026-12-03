@@ -6,11 +6,11 @@
 
 <p align="center"><strong><a href="https://github.com/user-attachments/assets/7704c157-7519-4056-8d67-584bd62e0a2a">▶ Full 60-second demo</a></strong> · <a href="video/README.md">How the video was built</a></p>
 
-A customer-support service built with **FastAPI**, **LangGraph**, and **AWS managed AI services**. Each question is checked for domain relevance, grounded in a Bedrock knowledge base, scored for confidence, and either answered by an LLM under guardrails or escalated to a human reviewer. Human answers are written back to the knowledge base, so the same question is answered automatically the next time.
+A customer-support service built with **FastAPI**, **LangGraph**, and **AWS managed AI services**. Each question is checked for domain relevance, grounded in a Bedrock knowledge base, scored for confidence, and either answered by an LLM under guardrails or escalated to a human reviewer through **Amazon SageMaker A2I** (or an S3-backed review endpoint). Human answers are written back to the knowledge base, so the same question is answered automatically the next time.
 
-> **Note on human review.** The demo above shows Amazon SageMaker A2I as the reviewer. A2I is now in maintenance mode and no longer accepts new AWS customers, so the service defaults to an S3-backed review: the pending question is stored in the feedback bucket and a reviewer answers through `POST /tickets/{id}/answer`. The rest of the flow is unchanged. The original A2I path is still in the code behind `REVIEW_BACKEND=a2i` for accounts that already have A2I.
+> **Note on human review.** The demo above shows Amazon SageMaker A2I as the reviewer, and the A2I integration was built and tested end to end against live AWS. A2I has since moved to maintenance mode and no longer accepts new AWS customers, so a new account cannot create flow definitions. For that reason the service now defaults to an S3-backed review: the pending question is stored in the feedback bucket and a reviewer answers through `POST /tickets/{id}/answer`. The rest of the flow is unchanged. The original A2I path is still in the code behind `REVIEW_BACKEND=a2i` for accounts that already have A2I.
 
-The project also covers the operational side: a Helm chart for Kubernetes, Prometheus metrics with a Grafana dashboard, a Terraform design for an EKS environment, and CI quality gates.
+The project also covers the operational side: a Helm chart for Kubernetes, Prometheus metrics with a Grafana dashboard, a Terraform EKS environment (applied and tested once on AWS), and CI quality gates.
 
 ## Architecture
 
@@ -138,8 +138,8 @@ Live AWS checks in `tests/test_guardrails.py` and `tests/test_feedback_loop.py` 
 ## Status and limitations
 
 - The local application, Kubernetes deployment, and Prometheus/Grafana stack have been verified locally.
-- The Bedrock, Comprehend, Knowledge Base and guardrail integrations, and the S3-backed human-review loop (escalate, answer, knowledge-base update, answered automatically next time), have been exercised against live AWS in `eu-west-1`. The A2I path is in maintenance mode and cannot be exercised in new AWS accounts.
-- The Terraform EKS design is validated statically in CI but has not been applied to an AWS account.
+- The Bedrock, Comprehend, Knowledge Base and guardrail integrations, and the S3-backed human-review loop (escalate, answer, knowledge-base update, answered automatically next time), have been exercised against live AWS in `eu-west-1`. The A2I path (`REVIEW_BACKEND=a2i`) was exercised end to end against live AWS before A2I closed to new customers; it could not be re-run in the new account used for the S3-backed and EKS tests.
+- The Terraform EKS stack was applied once to a real AWS account (eu-west-1, Kubernetes 1.35, two nodes) and destroyed the same day. The Helm chart ran there with an IRSA role; `/health`, `/ask`, the reviewer round trip and Prometheus scraping of `/metrics` all worked. The Bedrock guardrail occasionally returned its fallback for an answerable question (2 of 6 answerable asks that day), so this is a smoke test, not a load or accuracy measurement.
 - The service is not production-hardened: `/ask` and `/tickets` have no authentication or rate limiting.
 - How the confidence threshold (0.70) was chosen, including what went wrong first, is in [docs/CALIBRATION.md](docs/CALIBRATION.md).
 - Measured results are in [docs/EVALUATION.md](docs/EVALUATION.md): on a 105-question hand-labelled set the right FAQ was the top hit for 94.1% of in-KB questions (98.5% in the top 3). At the calibrated threshold (0.70), 69% of answerable questions are answered automatically and 4.4% of all questions get a wrong answer. On 26 held-out questions the threshold never saw, the figures were 68% (95% CI 46–85%) and 3.8% (1–19%), so treat them as measured on a small set, not proven.
@@ -151,7 +151,7 @@ Live AWS checks in `tests/test_guardrails.py` and `tests/test_feedback_loop.py` 
 | :--- | :--- |
 | `app/` | FastAPI app, configuration, and the LangGraph workflow |
 | `data/faqs/` | FAQ corpus used as the knowledge-base source |
-| `lambda/` | Feedback Lambda: turns a reviewed answer into a FAQ and re-ingests the knowledge base |
+| `lambda/` | A2I completion handler and feedback Lambda: turns a reviewed answer into a FAQ and re-ingests the knowledge base |
 | `helm/` · `eks-example/` | Kubernetes packaging: Helm chart and example manifests |
 | `terraform/` | AWS EKS and VPC infrastructure |
 | `monitoring/` | Prometheus ServiceMonitor and Grafana dashboard |
