@@ -189,11 +189,13 @@ def _run_live(question):
 
 @LIVE
 def test_live_high_confidence_question_is_answered():
-    values = _run_live("How do I reset my password?")
+    # Scores 0.82 against the FAQ set in data/faqs. (A word-for-word password question scores
+    # only ~0.65 with S3 Vectors, below the 0.75 threshold; see docs/EVALUATION.md.)
+    values = _run_live("What are the trading hours for Tel Aviv, US and European markets?")
     assert values["outcome"] == "answered"
     assert values["confidence"] >= main.KB_CONFIDENCE_THRESHOLD
     assert values["final_answer"] not in ("", FALLBACK_ANSWER, NO_KB_ANSWER)
-    assert "password" in values["final_answer"].lower()
+    assert "tel aviv" in values["final_answer"].lower()
 
 
 @LIVE

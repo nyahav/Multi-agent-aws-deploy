@@ -1,3 +1,4 @@
+import hmac
 import logging
 import re
 import threading
@@ -5,7 +6,7 @@ import time
 import uuid
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import Response
 from langgraph.types import Command
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
@@ -79,7 +80,7 @@ def _is_in_domain(question: str) -> bool:
     """
     try:
         response = _bedrock.converse(
-            modelId="us.amazon.nova-pro-v1:0",
+            modelId=settings.llm_model_id,
             system=[{"text": _DOMAIN_SYSTEM}],
             messages=[{"role": "user", "content": [{"text": question}]}],
             inferenceConfig={"maxTokens": 5, "temperature": 0},
@@ -121,6 +122,26 @@ class TicketResponse(BaseModel):
     # pending_human_review | answered | failed
     status: str
     answer: Optional[str] = None
+
+
+class ReviewAnswerRequest(BaseModel):
+    answer: str = Field(min_length=1, max_length=4000)
+
+
+class ReviewSubmittedResponse(BaseModel):
+    ticket_id: str
+    status: str = "review_submitted"
+    # False when the answer was stored but the knowledge-base update could not be started.
+    kb_update_triggered: bool
+
+
+class PendingReview(BaseModel):
+    ticket_id: Optional[str] = None
+    question: Optional[str] = None
+    faq_suggestion: Optional[str] = None
+    confidence: Optional[float] = None
+    priority: Optional[str] = None
+    created_at: Optional[str] = None
 
 
 # --------------------------------------------------------------------------
@@ -270,3 +291,67 @@ def get_ticket(ticket_id: str):
 
     final = (snapshot.values or {}).get("final_answer") or answer
     return TicketResponse(ticket_id=ticket_id, status="answered", answer=final)
+
+
+# --------------------------------------------------------------------------
+# Reviewer endpoints (REVIEW_BACKEND=s3)
+# --------------------------------------------------------------------------
+
+def _require_reviewer(x_reviewer_token: Optional[str] = Header(default=None)) -> None:
+    """Reviewers authenticate with the shared REVIEWER_TOKEN; unset disables the endpoints."""
+    expected = settings.reviewer_token
+    if not expected:
+        raise HTTPException(status_code=503, detail="Reviewer endpoints are disabled: REVIEWER_TOKEN is not set.")
+    if not x_reviewer_token or not hmac.compare_digest(x_reviewer_token, expected):
+        raise HTTPException(status_code=401, detail="Invalid reviewer token.")
+
+
+def _require_s3_backend() -> None:
+    if human_review.REVIEW_BACKEND != "s3":
+        raise HTTPException(status_code=400, detail="Reviews are handled by SageMaker A2I (REVIEW_BACKEND=a2i).")
+
+
+@api.get("/reviews/pending", response_model=list[PendingReview], dependencies=[Depends(_require_reviewer)])
+def pending_reviews():
+    """Escalated questions waiting for a human answer (high priority first)."""
+    _require_s3_backend()
+    try:
+        return human_review.list_pending()
+    except Exception:
+        logger.exception("Could not list pending reviews")
+        raise HTTPException(status_code=503, detail="Could not list pending reviews; please retry.")
+
+
+@api.post(
+    "/tickets/{ticket_id}/answer",
+    response_model=ReviewSubmittedResponse,
+    dependencies=[Depends(_require_reviewer)],
+)
+def answer_ticket(ticket_id: str, body: ReviewAnswerRequest):
+    """A reviewer's answer to an escalated question.
+
+    The answer is stored, the feedback Lambda adds it to the knowledge base, and the
+    next ``GET /tickets/{ticket_id}`` resumes the paused workflow with it.
+    """
+    _require_s3_backend()
+    if not _TICKET_ID_RE.match(ticket_id):
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    snapshot = graph_app.get_state(_thread_config(ticket_id))
+    if not (snapshot.values or {}):
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    if not snapshot.next:
+        raise HTTPException(status_code=409, detail="This ticket is not waiting for a review.")
+
+    loop_name = (snapshot.values or {}).get("loop_name") or f"ticket-{ticket_id}"
+    try:
+        triggered = human_review.submit_answer(loop_name, body.answer)
+    except human_review.ReviewNotFound:
+        raise HTTPException(status_code=404, detail="No pending review for this ticket.")
+    except human_review.AlreadyAnswered:
+        raise HTTPException(status_code=409, detail="This ticket has already been answered.")
+    except Exception:
+        logger.exception("Could not store the review answer for %s", ticket_id)
+        raise HTTPException(status_code=503, detail="Could not store the answer; please retry.")
+
+    return ReviewSubmittedResponse(ticket_id=ticket_id, kb_update_triggered=triggered)

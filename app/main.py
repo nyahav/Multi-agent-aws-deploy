@@ -14,7 +14,8 @@ Flow (see docs/AGENT_WORKFLOW.md for the full description)::
 * ``route_after_retrieval`` is the policy: answer when confident, otherwise try one
   corrective retrieval (a rewritten query), otherwise escalate. A customer with
   negative sentiment is held to a higher bar and is never made to wait for a retry.
-* ``escalate`` starts the SageMaker A2I review. ``await_human_review`` then pauses
+* ``escalate`` opens the human review (an S3 record by default, or a SageMaker A2I loop
+  when ``REVIEW_BACKEND=a2i``). ``await_human_review`` then pauses
   the graph with ``interrupt()``; it is resumed with the reviewer's answer.
   These are two nodes on purpose: LangGraph re-runs a node from its first line when
   it resumes, so the side effect (starting the A2I loop) must not live in the node
@@ -30,7 +31,7 @@ from typing import TypedDict
 from langgraph.graph import END, StateGraph
 from langgraph.types import interrupt
 
-from app import metrics
+from app import human_review, metrics
 from app.aws import session as _session
 from app.checkpointing import make_checkpointer
 from app.config import settings
@@ -100,9 +101,11 @@ GENERATOR_SYSTEM_PROMPT = (
 )
 
 REWRITE_SYSTEM_PROMPT = (
-    f"You rewrite a customer's message as a short search query for the FAQ knowledge base of "
-    f"{settings.platform_name}, a trading platform. Expand abbreviations, drop greetings and "
-    "emotional language, and keep the key product terms. "
+    "You rewrite a customer's message as a short search query for a FAQ knowledge base. "
+    "Fix spelling, expand abbreviations, and drop greetings and emotional language. "
+    "Use only words and ideas that are in the customer's message. Do NOT add the name of the "
+    "company or platform, and do not add any product, feature or topic the customer did not "
+    "mention. "
     "Reply with the search query only: one line, no quotes, no explanation."
 )
 
@@ -407,7 +410,7 @@ def generate_final_answer(state: AgentState):
 # --------------------------------------------------------------------------
 
 def escalate_to_human(state: AgentState):
-    """Start the A2I human loop. Runs exactly once per escalation.
+    """Open the human review (S3 record, or an A2I loop). Runs exactly once per escalation.
 
     This node must stay free of ``interrupt()``: a resumed graph re-executes the
     *waiting* node from its start, and re-running this one would open a second
@@ -418,20 +421,25 @@ def escalate_to_human(state: AgentState):
     # A2I loop names: lowercase letters, digits and hyphens, at most 63 characters.
     loop_name = f"ticket-{ticket_id}"
 
+    review_input = {
+        "question": state.get("question", ""),
+        "search_query": state.get("search_query", ""),
+        "faq_suggestion": state.get("kb_answer", ""),
+        "confidence": state.get("confidence", 0.0),
+        "sentiment": state.get("sentiment", "NEUTRAL"),
+        "priority": priority,
+        "ticket_id": ticket_id,
+    }
+
     try:
-        a2i.start_human_loop(
-            HumanLoopName=loop_name,
-            FlowDefinitionArn=FLOW_ARN,
-            HumanLoopInput={"InputContent": json.dumps({
-                "question": state.get("question", ""),
-                "search_query": state.get("search_query", ""),
-                "faq_suggestion": state.get("kb_answer", ""),
-                "confidence": state.get("confidence", 0.0),
-                "sentiment": state.get("sentiment", "NEUTRAL"),
-                "priority": priority,
-                "ticket_id": ticket_id,
-            })},
-        )
+        if human_review.REVIEW_BACKEND == "s3":
+            human_review.open_review(loop_name, review_input)
+        else:
+            a2i.start_human_loop(
+                HumanLoopName=loop_name,
+                FlowDefinitionArn=FLOW_ARN,
+                HumanLoopInput={"InputContent": json.dumps(review_input)},
+            )
     except Exception as exc:  # network / AWS path
         logger.exception("Escalation error: %s", exc)
         metrics.HUMAN_ESCALATIONS.labels(priority, "failed").inc()

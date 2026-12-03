@@ -96,7 +96,7 @@ class FakeConverse:
 
 @pytest.fixture
 def workflow(monkeypatch):
-    from app import main
+    from app import human_review, main
     from app.checkpointing import make_checkpointer
 
     env = SimpleNamespace(
@@ -109,6 +109,8 @@ def workflow(monkeypatch):
     monkeypatch.setattr(main, "bedrock_agent_runtime", env.kb)
     monkeypatch.setattr(main, "comprehend", env.comprehend)
     monkeypatch.setattr(main, "a2i", env.a2i)
+    # The existing workflow tests drive the A2I path; tests/test_review_s3.py covers the default.
+    monkeypatch.setattr(human_review, "REVIEW_BACKEND", "a2i")
     monkeypatch.setattr(main, "_converse", env.llm)
     monkeypatch.setattr(main, "GUARDRAIL_ID", "test-guardrail")
     monkeypatch.setattr(main, "GUARDRAIL_VERSION", "1")

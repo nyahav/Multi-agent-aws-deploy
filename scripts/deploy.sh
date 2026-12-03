@@ -19,18 +19,25 @@
 # Usage:
 #   bash scripts/deploy.sh --profile my-aws-profile
 #   bash scripts/deploy.sh --profile my-profile --region eu-west-1 --suffix abc123
+#   bash scripts/deploy.sh --profile my-profile --skip-app   # steps 1-8 only: no ECR image, no App Runner
+#   bash scripts/deploy.sh --profile my-profile --skip-a2i   # accounts created after A2I closed to new customers
+#
+# Default region is eu-west-1 (A2I, Bedrock Knowledge Bases and S3 Vectors are all available there).
 # ============================================================
 set -eo pipefail
 
 # ── Defaults ──────────────────────────────────────────────────────────────────
 PROFILE=""
-REGION="us-east-1"
+REGION="eu-west-1"
+SKIP_APP=0
+SKIP_A2I=0
 SUFFIX="$(python3 -c "import random,string; print(''.join(random.choices(string.ascii_lowercase+string.digits,k=6)))")"
 ACCESS_KEY=""
 SECRET_KEY=""
 STACK_NAME=""
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# pwd -W gives a Windows path under Git Bash so native Python can open files; plain pwd elsewhere
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && { pwd -W 2>/dev/null || pwd; })"
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
@@ -41,6 +48,8 @@ while [[ $# -gt 0 ]]; do
     --access-key)  ACCESS_KEY="$2";  shift 2 ;;
     --secret-key)  SECRET_KEY="$2";  shift 2 ;;
     --stack)       STACK_NAME="$2";  shift 2 ;;
+    --skip-app)    SKIP_APP=1;       shift ;;
+    --skip-a2i)    SKIP_A2I=1;       shift ;;  # Amazon A2I is closed to new AWS customers
     *) echo "Unknown arg: $1"; exit 1 ;;
   esac
 done
@@ -302,6 +311,9 @@ echo "  Lambda IAM: bedrock:StartIngestionJob permission added."
 # ── [7/10] SageMaker worker task template ────────────────────────────────────
 echo ""
 echo "=== [7/10] Creating SageMaker worker task template ==="
+if [[ "$SKIP_A2I" == "1" ]]; then
+  TEMPLATE_ARN="(skipped: A2I is closed to new customers)"
+else
 TEMPLATE_ARN=$(python3 - <<PYEOF
 import boto3, os, sys
 session = boto3.Session(profile_name=os.environ.get("BOTO3_PROFILE") or None, region_name="$REGION")
@@ -318,6 +330,7 @@ except Exception as e:
     print(f"ERROR: {e}", file=sys.stderr); sys.exit(1)
 PYEOF
 )
+fi
 echo "  Worker template ARN: $TEMPLATE_ARN"
 
 # ── [8/10] Bedrock Guardrail ─────────────────────────────────────────────────
@@ -365,7 +378,7 @@ g = bedrock.create_guardrail(
     },
     contextualGroundingPolicyConfig={
         "filtersConfig": [
-            {"type": "GROUNDING",  "threshold": 0.3},
+            {"type": "GROUNDING",  "threshold": 0.2},  # 0.3 blocked valid short human-written FAQs (scores sit near 0.3)
             {"type": "RELEVANCE",  "threshold": 0.3},
         ]
     },
@@ -385,6 +398,12 @@ PYEOF
 GUARDRAIL_ID=$(echo "$GUARDRAIL_INFO" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 GUARDRAIL_VERSION=$(echo "$GUARDRAIL_INFO" | python3 -c "import sys,json; print(json.load(sys.stdin)['version'])")
 echo "  Guardrail: $GUARDRAIL_ID  version: $GUARDRAIL_VERSION"
+
+if [[ "$SKIP_APP" == "1" ]]; then
+  echo ""
+  echo "=== [9-10/10] Skipped (--skip-app): no image pushed, no App Runner service ==="
+  SERVICE_URL="(skipped)"
+else
 
 # ── [9/10] Build Docker image and push to ECR ────────────────────────────────
 echo ""
@@ -476,6 +495,8 @@ else
   done
 fi
 
+fi
+
 echo ""
 echo "==================================================="
 echo " DEPLOYMENT COMPLETE"
@@ -489,8 +510,9 @@ echo " Data Source     : $DS_ID"
 echo " Lambda          : $LAMBDA_FUNCTION"
 echo " Guardrail       : $GUARDRAIL_ID v$GUARDRAIL_VERSION"
 echo " ECR             : $ECR_URI:latest"
-echo " App Runner URL  : https://$SERVICE_URL"
+if [[ "$SKIP_APP" == "1" ]]; then echo " App Runner URL  : (skipped - run the app locally)"; else echo " App Runner URL  : https://$SERVICE_URL"; fi
 echo ""
+if [[ "$SKIP_A2I" != "1" ]]; then
 echo " ONE MANUAL STEP — SageMaker A2I (console, once per account):"
 echo ""
 echo "    1. SageMaker > Ground Truth > Labeling workforces > Private"
@@ -503,6 +525,7 @@ echo "         IAM role  : ${SAGEMAKER_ROLE}"
 echo "         Template  : faq-review-ui-${SUFFIX}"
 echo "         Workforce : HumanReviewTeam"
 echo ""
+fi
 echo " Test:"
 echo "   curl -s -X POST https://$SERVICE_URL/ask \\"
 echo "     -H 'Content-Type: application/json' \\"

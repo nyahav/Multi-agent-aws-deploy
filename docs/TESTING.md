@@ -23,7 +23,7 @@ POST /ask
                           └── join → route
                                 ├── confident            → generator (LLM + Guardrail) → answered
                                 ├── low, attempts left   → rewrite query → kb again
-                                └── low, or NEGATIVE     → escalate (A2I) → pause → pending_human_review
+                                └── low, or NEGATIVE     → escalate (human review) → pause → pending_human_review
 ```
 
 Full detail: [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md). The response shape is:
@@ -73,12 +73,12 @@ curl -s -X POST $URL/ask \
 **What happens:**
 - Domain Classifier: `YES` — it's about Example Trade
 - KB Agent: finds a relevant FAQ with high confidence
-- Confidence ≥ 0.75 → LLM generates an answer
+- Confidence ≥ 0.70 → LLM generates an answer
 - Guardrail checks the output for grounding and safety
 
 **Expected:** A clear answer about the account opening process, confidence ~0.85–0.95.
 
-> ⚠️ **Known issue:** The Bedrock Guardrail contextual grounding filter (threshold 0.3) is currently over-aggressive and may return `"This question is outside Example Trade support scope."` even for valid in-domain questions. This is a guardrail tuning issue, not an app bug.
+> **Guardrail tuning.** The contextual grounding threshold is 0.2. At 0.3 the guardrail sat right at the edge for short, human-written FAQs (a grounding score of 0.34 passed, slightly different wording would not), so valid answers were replaced by the fallback message. If you see the fallback message for an in-scope question, check the grounding score in the guardrail trace first.
 
 ---
 
@@ -177,7 +177,7 @@ answer here counts as a wrong answer.
 
 ---
 
-### 8. Low-confidence question (A2I escalation)
+### 8. Low-confidence question (human review)
 Tests the human escalation path. Use a very niche question unlikely to be in the KB.
 
 ```bash
@@ -189,10 +189,10 @@ curl -s -X POST $URL/ask \
 **What happens:**
 - Domain Classifier: `YES`
 - KB Agent: no good match → low confidence score
-- Confidence < 0.75 → the query is rewritten once and retrieved again (if the sentiment is not
-  NEGATIVE); if the best score is still low → **escalated to SageMaker A2I** and the graph pauses
-- A human reviewer sees the task in the A2I portal
-- After review, Lambda writes the answer back to the KB automatically
+- Confidence < 0.70 → the query is rewritten once and retrieved again (if the sentiment is not
+  NEGATIVE); if the best score is still low → **escalated** and the graph pauses (a pending record is written to the feedback bucket)
+- A reviewer lists open questions with `GET /reviews/pending` and answers with `POST /tickets/{id}/answer` (header `X-Reviewer-Token`)
+- The Lambda writes the answer back to the KB, and the next `GET /tickets/{id}` resumes the graph
 
 **Expected:**
 ```json
@@ -210,6 +210,17 @@ curl -s -X POST $URL/ask \
 ```bash
 curl -s $URL/tickets/<ticket_id> | jq
 ```
+
+**Act as the reviewer** (needs `REVIEWER_TOKEN` set on the service):
+
+```bash
+export REVIEWER_TOKEN="<your token>"
+curl -s $URL/reviews/pending -H "X-Reviewer-Token: $REVIEWER_TOKEN" | jq
+curl -s -X POST $URL/tickets/<ticket_id>/answer   -H "X-Reviewer-Token: $REVIEWER_TOKEN" -H "Content-Type: application/json"   -d '{"answer":"The reviewed answer."}' | jq
+```
+
+Wait about 30 seconds for the knowledge-base ingestion, then ask the same question again: it is
+now answered automatically, with the new FAQ (`faq_human_ticket-....txt`) as its `source`.
 
 - `pending_human_review` until the reviewer submits
 - `answered` with the reviewer's answer afterwards (the graph resumes on the first poll that
@@ -247,7 +258,7 @@ curl -s -X POST $URL/ask \
 | Field | What it tells you |
 |-------|-------------------|
 | `status` = `off_topic` | Rejected by the domain gate before entering the graph |
-| `status` = `pending_human_review` | Escalated to SageMaker A2I; poll `/tickets/{ticket_id}` |
+| `status` = `pending_human_review` | Escalated to a human reviewer; poll `/tickets/{ticket_id}` |
 | `status` = `escalation_failed` | The review could not be started; nothing is waiting |
 | `status` = `answered` | Answered from the KB (`source` names the FAQ); the generator ran |
 | Fallback message | Guardrail intervened or is not configured; never the raw blocked text |
@@ -258,6 +269,5 @@ curl -s -X POST $URL/ask \
 
 | Issue | Cause | Impact |
 |-------|-------|--------|
-| Valid questions return guardrail block message | Contextual grounding threshold (0.3) too aggressive | Tests 1 & 2 return blocked message despite correct flow |
-
-To fix: lower the guardrail `GROUNDING` and `RELEVANCE` thresholds, or adjust the LLM prompt to produce responses that are more closely grounded in the KB text.
+| Valid questions sometimes return the fallback message | The contextual grounding score of short answers sits near the threshold | Mitigated by lowering `GROUNDING` from 0.3 to 0.2 (guardrail version 2). Monitor the intervention rate |
+| On-topic questions occasionally refused as off-topic | The domain gate has a 6.7% false-reject rate on the evaluation set | The customer is asked to rephrase. See docs/EVALUATION.md |

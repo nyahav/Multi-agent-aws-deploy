@@ -34,13 +34,17 @@ env:
   PLATFORM_NAME: "Example Trade"
   AWS_REGION: "eu-west-1"
   KB_NUM_RESULTS: "5"
-  KB_CONFIDENCE_THRESHOLD: "0.75"
+  # 0.70 chosen on a tuning split and checked on held-out questions (docs/CALIBRATION.md).
+  KB_CONFIDENCE_THRESHOLD: "0.70"
   # Total retrieval attempts per question (1 = never rewrite the query and retry).
   KB_MAX_RETRIEVAL_ATTEMPTS: "2"
   # Extra confidence required before answering a customer with negative sentiment (0 disables).
   NEGATIVE_SENTIMENT_MARGIN: "0.05"
   # memory: lost on restart. sqlite: survives restarts when persistence.enabled is true.
   CHECKPOINT_BACKEND: "memory"
+  # Human review: "s3" (default; reviewers answer via POST /tickets/{id}/answer) or "a2i" (SageMaker A2I,
+  # closed to new AWS customers). The pod role needs lambda:InvokeFunction on REVIEW_LAMBDA_NAME.
+  REVIEW_BACKEND: "s3"
   CHECKPOINT_PATH: "/data/checkpoints.sqlite"
 
 config:
@@ -55,7 +59,10 @@ secret:
   FLOW_ARN: ""
   GUARDRAIL_ID: ""
   GUARDRAIL_VERSION: ""
-  LLM_MODEL_ID: "us.amazon.nova-pro-v1:0"
+  LLM_MODEL_ID: "eu.amazon.nova-pro-v1:0"
+  # Leave REVIEWER_TOKEN empty to disable the reviewer endpoints.
+  REVIEWER_TOKEN: ""
+  REVIEW_LAMBDA_NAME: ""
 
 # Volume for the sqlite checkpoint file. Use with env.CHECKPOINT_BACKEND: "sqlite" and
 # keep env.CHECKPOINT_PATH inside mountPath. The deployment switches to the Recreate

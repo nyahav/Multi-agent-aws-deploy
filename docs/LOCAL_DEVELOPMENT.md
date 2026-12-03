@@ -27,7 +27,7 @@ python -m pip install -r requirements-dev.txt
 
 ## 4. Run local validation checks
 
-The offline suite uses fakes for Bedrock, Comprehend and A2I, so it needs no AWS access. It
+The offline suite uses fakes for Bedrock, Comprehend, S3, Lambda and A2I, so it needs no AWS access. It
 covers the routing policy, corrective retrieval, the pause and resume of human review, the
 ticket API and the evaluation metrics:
 

@@ -6,7 +6,9 @@
 
 <p align="center"><strong><a href="https://github.com/user-attachments/assets/7704c157-7519-4056-8d67-584bd62e0a2a">▶ Full 60-second demo</a></strong> · <a href="video/README.md">How the video was built</a></p>
 
-A customer-support service built with **FastAPI**, **LangGraph**, and **AWS managed AI services**. Each question is checked for domain relevance, grounded in a Bedrock knowledge base, scored for confidence, and either answered by an LLM under guardrails or escalated to a human reviewer through **SageMaker A2I**. Human answers are written back to the knowledge base, so the same question is answered automatically the next time.
+A customer-support service built with **FastAPI**, **LangGraph**, and **AWS managed AI services**. Each question is checked for domain relevance, grounded in a Bedrock knowledge base, scored for confidence, and either answered by an LLM under guardrails or escalated to a human reviewer. Human answers are written back to the knowledge base, so the same question is answered automatically the next time.
+
+> **Note on human review.** The demo above shows Amazon SageMaker A2I as the reviewer. A2I is now in maintenance mode and no longer accepts new AWS customers, so the service defaults to an S3-backed review: the pending question is stored in the feedback bucket and a reviewer answers through `POST /tickets/{id}/answer`. The rest of the flow is unchanged. The original A2I path is still in the code behind `REVIEW_BACKEND=a2i` for accounts that already have A2I.
 
 The project also covers the operational side: a Helm chart for Kubernetes, Prometheus metrics with a Grafana dashboard, a Terraform design for an EKS environment, and CI quality gates.
 
@@ -25,7 +27,7 @@ LangGraph workflow
    └── route      confidence vs threshold, adjusted for sentiment
           ├── confident → generator (Bedrock LLM + Guardrails, answers only from the retrieved FAQ)
           ├── low, attempt left → rewrite the search query (LLM) → retrieve again
-          └── still low, or upset customer → escalate: start SageMaker A2I review,
+          └── still low, or upset customer → escalate: open a human review (S3 record, or A2I),
                  pause the graph (interrupt + checkpoint) and return a ticket
                        ├── GET /tickets/{id} resumes the graph with the reviewer's answer
                        └── Lambda → S3 → KB re-ingestion (self-improving loop)
@@ -44,7 +46,7 @@ query rewrite and the generator call an LLM. Details, failure modes and limits a
 - **Corrective retrieval.** A low-scoring question is rewritten once into a cleaner search query and retrieved again, keeping the best result.
 - **Sentiment-aware policy.** An upset customer must clear a higher confidence bar and is escalated with high priority instead of waiting for a retry.
 - **Grounded generation.** The LLM is constrained to the retrieved FAQ text, Bedrock Guardrails apply content filters and contextual grounding checks, and the service fails closed if the guardrail is missing or intervenes.
-- **Resumable human review.** An escalated request pauses the graph and returns a ticket; the reviewer's answer resumes it. Human answers are also written back to the knowledge base.
+- **Resumable human review.** An escalated request pauses the graph and returns a ticket; the reviewer's answer (submitted through a token-protected endpoint) resumes it. Human answers are also written back to the knowledge base through a Lambda.
 - **Evaluation harness.** A 105-question golden set and a runner measure retrieval, the confidence threshold and the retry ([docs/EVALUATION.md](docs/EVALUATION.md)).
 - **Production-style operations.** Health and readiness endpoints, workflow metrics, a Helm chart, and Kubernetes manifests.
 
@@ -54,13 +56,15 @@ query rewrite and the generator call an LLM. Details, failure modes and limits a
 | :--- | :--- |
 | `POST /ask` | `{"question": "..."}` → `answer`, `confidence`, `escalated`, `status`, `ticket_id`, `source` |
 | `GET /tickets/{ticket_id}` | State of an escalated question: `pending_human_review`, `answered` or `failed` |
+| `GET /reviews/pending` | Reviewer only (`X-Reviewer-Token`): open escalations, high priority first |
+| `POST /tickets/{ticket_id}/answer` | Reviewer only: `{"answer": "..."}` stores the answer and updates the knowledge base; the next `GET /tickets/{id}` resumes the workflow |
 | `GET /health` · `/ready` · `/metrics` | Probes and Prometheus metrics |
 
 `status` is `answered`, `pending_human_review`, `escalation_failed` or `off_topic`.
 
 ## Quick start (local)
 
-Requires Python 3.11+ and AWS credentials for a profile that can access the Bedrock, Comprehend, and A2I resources.
+Requires Python 3.11+ and AWS credentials for a profile that can access the Bedrock, Comprehend, S3 and Lambda resources.
 
 ```bash
 python -m venv .venv
@@ -91,7 +95,11 @@ All settings are read from environment variables (see [`.env.example`](.env.exam
 | `AWS_REGION` / `AWS_PROFILE` | AWS region and optional named profile |
 | `PLATFORM_NAME` | Business name used in the domain gate and replies |
 | `KNOWLEDGE_BASE_ID`, `DATA_SOURCE_ID`, `DATA_BUCKET` | Bedrock Knowledge Base and its source bucket |
-| `FEEDBACK_BUCKET`, `FLOW_ARN` | A2I human-review output bucket and flow definition |
+| `FEEDBACK_BUCKET` | Bucket holding pending reviews and reviewer answers |
+| `REVIEW_BACKEND` | `s3` (default) or `a2i` (needs `FLOW_ARN`; only for accounts that already have A2I) |
+| `REVIEWER_TOKEN` | Shared secret for the reviewer endpoints. Empty disables them |
+| `REVIEW_LAMBDA_NAME` | Feedback Lambda invoked after an answer, so it reaches the knowledge base |
+| `FLOW_ARN` | A2I flow definition (`REVIEW_BACKEND=a2i` only) |
 | `GUARDRAIL_ID`, `GUARDRAIL_VERSION` | Bedrock Guardrail applied to generated answers |
 | `LLM_MODEL_ID` | Bedrock model used for answer generation |
 | `KB_NUM_RESULTS`, `KB_CONFIDENCE_THRESHOLD` | Retrieval depth and the routing threshold |
@@ -130,10 +138,11 @@ Live AWS checks in `tests/test_guardrails.py` and `tests/test_feedback_loop.py` 
 ## Status and limitations
 
 - The local application, Kubernetes deployment, and Prometheus/Grafana stack have been verified locally.
-- The Bedrock, Comprehend, and A2I integrations have been exercised against live AWS services.
+- The Bedrock, Comprehend, Knowledge Base and guardrail integrations, and the S3-backed human-review loop (escalate, answer, knowledge-base update, answered automatically next time), have been exercised against live AWS in `eu-west-1`. The A2I path is in maintenance mode and cannot be exercised in new AWS accounts.
 - The Terraform EKS design is validated statically in CI but has not been applied to an AWS account.
 - The service is not production-hardened: `/ask` and `/tickets` have no authentication or rate limiting.
-- The newest workflow code (corrective retrieval, resumable review, evaluation harness) has offline tests but has not yet been run against live AWS, and no evaluation numbers are recorded yet.
+- How the confidence threshold (0.70) was chosen, including what went wrong first, is in [docs/CALIBRATION.md](docs/CALIBRATION.md).
+- Measured results are in [docs/EVALUATION.md](docs/EVALUATION.md): on a 105-question hand-labelled set the right FAQ was the top hit for 94.1% of in-KB questions (98.5% in the top 3). At the calibrated threshold (0.70), 69% of answerable questions are answered automatically and 4.4% of all questions get a wrong answer. On 26 held-out questions the threshold never saw, the figures were 68% (95% CI 46–85%) and 3.8% (1–19%), so treat them as measured on a small set, not proven.
 - Single replica only; scaling out needs a shared checkpoint store (not implemented).
 
 ## Repository layout
@@ -142,7 +151,7 @@ Live AWS checks in `tests/test_guardrails.py` and `tests/test_feedback_loop.py` 
 | :--- | :--- |
 | `app/` | FastAPI app, configuration, and the LangGraph workflow |
 | `data/faqs/` | FAQ corpus used as the knowledge-base source |
-| `lambda/` | A2I completion handler (feedback loop) |
+| `lambda/` | Feedback Lambda: turns a reviewed answer into a FAQ and re-ingests the knowledge base |
 | `helm/` · `eks-example/` | Kubernetes packaging: Helm chart and example manifests |
 | `terraform/` | AWS EKS and VPC infrastructure |
 | `monitoring/` | Prometheus ServiceMonitor and Grafana dashboard |

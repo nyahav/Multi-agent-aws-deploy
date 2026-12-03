@@ -2,7 +2,7 @@
 
 How a question moves through the service, why it is built this way, and what it costs.
 The code is in [`app/main.py`](../app/main.py) (graph and policy), [`app/api.py`](../app/api.py)
-(HTTP and tickets), [`app/human_review.py`](../app/human_review.py) (reading A2I results) and
+(HTTP, tickets and reviewer endpoints), [`app/human_review.py`](../app/human_review.py) (where reviews are stored and read) and
 [`app/checkpointing.py`](../app/checkpointing.py) (state storage).
 
 ## Overview
@@ -20,7 +20,7 @@ flowchart TD
     J --> R{route_after_retrieval}
     R -- confident --> GEN[generator: LLM + Guardrail]
     R -- not confident, attempts left --> RW[rewrite: better search query]
-    R -- not confident, no attempts left or negative sentiment --> ESC[escalate: start A2I review]
+    R -- not confident, no attempts left or negative sentiment --> ESC[escalate: open human review]
     RW -- new query --> KB
     RW -- no usable rewrite --> ESC
     GEN --> DONE([answered])
@@ -41,7 +41,7 @@ calls. The graph is not an autonomous agent: the routing policy is explicit and 
 | `join_results` | Barrier. Runs again after a retry, when `kb` finishes alone. |
 | `rewrite` | Asks the LLM for a better search query. Used only for retrieval, never shown to the customer. |
 | `generator` | Answers from the retrieved FAQ text only, under a Bedrock Guardrail. |
-| `escalate` | Starts the SageMaker A2I human loop. Runs once per escalation. |
+| `escalate` | Opens the human review: writes a pending record to the feedback bucket (`REVIEW_BACKEND=s3`, default) or starts a SageMaker A2I loop (`a2i`). Runs once per escalation. |
 | `await_human_review` | Pauses the graph with `interrupt()` until the reviewer's answer is supplied. |
 
 ## Routing policy
@@ -84,20 +84,22 @@ sequenceDiagram
     participant C as Client
     participant API as /ask and /tickets
     participant G as LangGraph + checkpointer
-    participant A2I as SageMaker A2I
+    participant R as Reviewer
+    participant S as Feedback bucket (S3)
     participant L as Lambda
     participant KB as Knowledge Base
 
     C->>API: POST /ask
     API->>G: invoke(question, thread_id = ticket id)
-    G->>A2I: start_human_loop("ticket-<id>")
+    G->>S: write reviews/pending/ticket-<id>.json
     G-->>G: interrupt() and checkpoint
     API-->>C: status pending_human_review, ticket_id
-    Note over A2I: reviewer answers in the A2I portal
-    A2I->>L: completion event
+    R->>API: POST /tickets/id/answer (X-Reviewer-Token)
+    API->>S: write reviews/answers/ticket-<id>.json
+    API->>L: invoke (completion event)
     L->>KB: write FAQ to S3 and start ingestion
     C->>API: GET /tickets/id
-    API->>A2I: describe_human_loop, read output from S3
+    API->>S: read the answer
     API->>G: invoke(Command(resume=answer))
     API-->>C: status answered, answer
 ```
@@ -105,10 +107,10 @@ sequenceDiagram
 ### Two nodes, on purpose
 
 LangGraph resumes an interrupted graph by **re-running the interrupted node from its first
-line**. If starting the A2I loop lived in the same node as `interrupt()`, every resume would
+line**. If opening the review lived in the same node as `interrupt()`, every resume would
 open a second review task. So `escalate` performs the side effect once and is checkpointed, and
 `await_human_review` contains nothing but the `interrupt()`. `tests/test_workflow.py` asserts
-that a resume leaves exactly one human loop started.
+that a resume opens exactly one review.
 
 ### Resuming: polling, not callbacks
 
@@ -168,17 +170,20 @@ holds only open and answered tickets.
 | Rewrite LLM call fails, or returns the same query | Escalated without a second retrieval. |
 | Guardrail not configured | The generator refuses to call the model and returns the fallback. |
 | Guardrail intervenes | The fallback message is returned, never Bedrock's blocked-output text. |
-| A2I `start_human_loop` fails | `escalation_failed`. The graph does not pause, so nothing waits forever. |
-| Reviewer's loop failed or was stopped | `GET /tickets/{id}` returns `failed`. |
-| Reading the A2I result or S3 fails | `GET /tickets/{id}` returns 503 and the graph stays paused for the next poll. |
+| Opening the review fails (S3 write, or A2I `start_human_loop`) | `escalation_failed`. The graph does not pause, so nothing waits forever. |
+| Reviewer's loop failed or was stopped (A2I) | `GET /tickets/{id}` returns `failed`. |
+| Reviewer answers but the feedback Lambda cannot be invoked | The answer is stored and the ticket resumes; the response has `kb_update_triggered: false` and the knowledge base is not updated. |
+| `REVIEWER_TOKEN` not set | The reviewer endpoints return 503. A wrong token returns 401. |
+| Reading the review result (S3 or A2I) fails | `GET /tickets/{id}` returns 503 and the graph stays paused for the next poll. |
 | Service restarts with the `memory` backend | Open tickets are lost (404). Use `sqlite` with persistence. |
 
 ## IAM permissions
 
 The service role needs, in addition to the existing Bedrock and Comprehend access:
 
-* `sagemaker:StartHumanLoop` and `sagemaker:DescribeHumanLoop`
-* `s3:GetObject` on the feedback bucket (A2I writes the reviewer's output there)
+* `s3:GetObject`, `s3:PutObject` and `s3:ListBucket` on the feedback bucket (pending reviews and answers)
+* `lambda:InvokeFunction` on the feedback Lambda (`REVIEW_BACKEND=s3`)
+* `sagemaker:StartHumanLoop` and `sagemaker:DescribeHumanLoop` (`REVIEW_BACKEND=a2i` only)
 * `bedrock:Retrieve` (Knowledge Base), `bedrock:InvokeModel` (and `bedrock:ApplyGuardrail` when a
   guardrail is attached), `comprehend:DetectSentiment`
 
@@ -188,7 +193,7 @@ Check these against your account's policies before relying on the list.
 
 | Variable | Default | Effect |
 | :--- | :--- | :--- |
-| `KB_CONFIDENCE_THRESHOLD` | `0.75` | Minimum retrieval score to answer automatically. Choose it with the evaluation sweep. |
+| `KB_CONFIDENCE_THRESHOLD` | `0.70` | Minimum retrieval score to answer automatically. Chosen on a tuning split and checked on held-out questions; the reasoning is in [CALIBRATION.md](CALIBRATION.md). |
 | `KB_MAX_RETRIEVAL_ATTEMPTS` | `2` | Total retrieval attempts. `1` disables the rewrite and retry. |
 | `NEGATIVE_SENTIMENT_MARGIN` | `0.05` | Extra score required for NEGATIVE sentiment. `0` disables. |
 | `CHECKPOINT_BACKEND` | `memory` | `memory` or `sqlite`. |

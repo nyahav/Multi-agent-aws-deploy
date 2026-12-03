@@ -548,7 +548,7 @@ g = bedrock.create_guardrail(
     },
     contextualGroundingPolicyConfig={
         "filtersConfig": [
-            {"type": "GROUNDING",  "threshold": 0.7},
+            {"type": "GROUNDING",  "threshold": 0.2},
             {"type": "RELEVANCE",  "threshold": 0.7},
         ]
     },

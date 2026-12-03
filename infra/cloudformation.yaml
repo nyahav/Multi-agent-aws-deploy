@@ -261,6 +261,14 @@ Resources:
                   - !Sub "${DataBucket.Arn}/*"
                   - !GetAtt FeedbackBucket.Arn
                   - !Sub "${FeedbackBucket.Arn}/*"
+        # REVIEW_BACKEND=s3: the reviewer endpoint invokes the feedback Lambda after storing an answer
+        - PolicyName: FeedbackLambdaInvoke
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:a2i-completion-handler-${RandomSuffix}"
 
   # ---------------------------------------------------------------
   # ECR Repository — Docker image for the FastAPI app

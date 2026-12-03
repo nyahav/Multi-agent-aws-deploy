@@ -7,3 +7,6 @@
 *.wav binary
 *.mp3 binary
 *.docx binary
+
+# Shell scripts must keep LF endings or bash fails on ""
+*.sh text eol=lf
